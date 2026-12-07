@@ -41,7 +41,7 @@ cada desviación** en la sección "Supuestos y decisiones" del `README.md`.
 | 2 | Contraseñas legibles desde la BD para que soporte las consulte | Texto plano: una fuga de la BD expone todas las cuentas | Hash con bcrypt. Una clave olvidada se resetea (fuera de alcance), no se lee |
 | 3 | El 401 del login dice si el usuario no existe o si la clave es incorrecta | Enumeración de usuarios | Mensaje único: "Usuario o contraseña incorrectos" |
 | 4 | El token no expira | Un token robado sirve para siempre | Expiración por `JWT_EXPIRES_IN` (el `.env.example` del evaluador trae `1h`). Valor: `8h`, una jornada |
-| 5 | Login por `GET /auth/login?username=&password=` | Credenciales en logs de servidor y proxy, historial del navegador y `Referer` | `POST /auth/login` con body. Pendiente de decidir: mantener también el GET por compatibilidad, documentado como riesgo |
+| 5 | Login por `GET /auth/login?username=&password=` | Credenciales en logs de servidor y proxy, historial del navegador y `Referer` | `POST /auth/login` con body. `GET /auth/login` no autentica: responde `405` con un mensaje que indica usar el `POST` y remite al README |
 | 6 | En crear, editar y eliminar el token va en el body (`token`) | Inconsistente, termina en logs de body y mezcla autenticación con datos | `Authorization: Bearer` en **todas** las peticiones |
 | 7 | Eliminar con `GET /products/:id/delete` desde un enlace | GET no debe tener efectos: el prefetch de Next, un crawler o un `<img src>` borran datos (CSRF) | `DELETE /products/:id` desde un botón con confirmación |
 | 8 | El Front envía `DateAdded`, `AddedBy`, `UpdatedDate` y `ModifiedBy` | Auditoría falsificable por el cliente | La API las asigna: fechas con `now()` y usuario desde el token. El Front las muestra en solo lectura |
@@ -129,7 +129,8 @@ Endpoints:
 
 | Método | Ruta | Rol |
 |---|---|---|
-| POST | `/auth/login` (y GET, si se decide mantenerlo) | público |
+| POST | `/auth/login` | público |
+| GET | `/auth/login`: responde `405` y explica que se use el `POST` (decisión 5) | público |
 | GET | `/products`, `/products/:id` | admin, manager |
 | POST | `/products` | admin |
 | PATCH | `/products/:id` | admin |
@@ -138,7 +139,7 @@ Endpoints:
 | GET | `/health` (extra) | público |
 
 Códigos de respuesta: 400 validación, 401 sin token, token inválido o credenciales incorrectas, 403 rol,
-404 inexistente, 409 UPC duplicado y 500 genérico con `requestId`.
+404 inexistente, 405 login por `GET`, 409 UPC duplicado y 500 genérico con `requestId`.
 
 ## Hoja de ruta de specs
 
@@ -170,7 +171,7 @@ Hitos sugeridos (hora de El Salvador): API (01 a 03) ~4:00 p. m., Front (04 y 05
 
 | Riesgo | Mitigación |
 |---|---|
-| El evaluador prueba el contrato literal (GET de login, `X-Jwt-Secret`, token en el body) y lo da por incumplido | Cada desviación documentada con su riesgo en el README, y defendida en la sesión. Decisión 5 todavía abierta |
+| El evaluador prueba el contrato literal (GET de login, `X-Jwt-Secret`, token en el body) y lo da por incumplido | Cada desviación documentada con su riesgo en el README, y defendida en la sesión. El `GET` de login responde `405` con la explicación, así una prueba literal ve que es deliberado |
 | No alcanza el tiempo para las seis specs | 01 a 05 cubren lo obligatorio. La 06 es opcional. Rondas de preguntas cortas, porque esta spec ya cierra las decisiones grandes |
 | Node 26 instalado y el PDF menciona 20 o 22 LTS | Verificar build y pruebas. Declarar `engines` y el supuesto en el README |
 
