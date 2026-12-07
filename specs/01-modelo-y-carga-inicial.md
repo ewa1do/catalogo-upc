@@ -1,6 +1,6 @@
 # SPEC 01 — Modelo del catálogo y carga inicial del CSV
 
-> **Estado:** APROBADO
+> **Estado:** Implementado
 > **Depende de:** SPEC 00
 > **Fecha:** 2026-12-07
 > **Objetivo:** Crear el esquema del catálogo en PostgreSQL con migraciones TypeORM y un comando `npm run seed` idempotente que carga `data/productos.csv` vía staging, imprime un resumen y crea los usuarios semilla (HU-01).
@@ -225,36 +225,36 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa.
 
 ## Criterios de aceptación
 
-- [ ] Con la BD vacía (`docker compose down -v && docker compose up -d`), `cd api && npm install && npm run seed`
+- [x] Con la BD vacía (`docker compose down -v && docker compose up -d`), `cd api && npm install && npm run seed`
       termina con código 0 sin ningún paso previo.
-- [ ] `\dt` muestra `categories`, `subcategories`, `products`, `users`, `csv_import_rows` y `migrations`.
-- [ ] `npm run migration:revert` borra las 5 tablas y `npm run migration:run` las vuelve a crear.
-- [ ] El resumen de la primera carga muestra 120 leídas, 104 cargadas, 6 con advertencias, 1 omitida, 9 rechazadas,
+- [x] `\dt` muestra `categories`, `subcategories`, `products`, `users`, `csv_import_rows` y `migrations`.
+- [x] `npm run migration:revert` borra las 5 tablas y `npm run migration:run` las vuelve a crear.
+- [x] El resumen de la primera carga muestra 120 leídas, 104 cargadas, 6 con advertencias, 1 omitida, 9 rechazadas,
       5 categorías, 17 subcategorías y 110 productos nuevos.
-- [ ] `select status, count(*) from csv_import_rows group by status` devuelve 104 / 6 / 1 / 9, y cada fila
+- [x] `select status, count(*) from csv_import_rows group by status` devuelve 104 / 6 / 1 / 9, y cada fila
       rechazada tiene al menos un motivo en `reasons`.
-- [ ] `select count(*) from products` devuelve 110.
-- [ ] Existe un producto con `upc_code = '010433218194'` (el cero a la izquierda se conserva) y solo uno.
-- [ ] El producto con UPC `930103105183` tiene la descripción `Cereal Maíz Azucarado 500g, Pack 2`.
-- [ ] El producto del Id 108 tiene `subcategory_code = 'LAC-YOG'`, en mayúsculas.
-- [ ] `select count(*) from products p join subcategories s on s.code = p.subcategory_code where s.code not like s.category_code || '-%'` devuelve 0.
-- [ ] Un `insert` manual en `products` con `upc_code = '12345678901A'` falla por el `CHECK`, y otro con un UPC
+- [x] `select count(*) from products` devuelve 110.
+- [x] Existe un producto con `upc_code = '010433218194'` (el cero a la izquierda se conserva) y solo uno.
+- [x] El producto con UPC `930103105183` tiene la descripción `Cereal Maíz Azucarado 500g, Pack 2`.
+- [x] El producto del Id 108 tiene `subcategory_code = 'LAC-YOG'`, en mayúsculas.
+- [x] `select count(*) from products p join subcategories s on s.code = p.subcategory_code where s.code not like s.category_code || '-%'` devuelve 0.
+- [x] Un `insert` manual en `products` con `upc_code = '12345678901A'` falla por el `CHECK`, y otro con un UPC
       existente falla por el `UNIQUE`.
-- [ ] Una segunda ejecución de `npm run seed` termina con código 0, muestra "0 nuevos, 110 ya existían" y
+- [x] Una segunda ejecución de `npm run seed` termina con código 0, muestra "0 nuevos, 110 ya existían" y
       "0 filas nuevas, 120 ya registradas". Los conteos de `products` y `csv_import_rows` no cambian.
-- [ ] Si se cambia `upc_description` de un producto por SQL y se recarga, la descripción editada se mantiene.
-- [ ] Si se borra un producto por SQL y se recarga, el resumen muestra "1 nuevos" y el producto vuelve.
-- [ ] `users` tiene exactamente `admin@prueba.local` (`admin`) y `manager@prueba.local` (`manager`), y ningún
+- [x] Si se cambia `upc_description` de un producto por SQL y se recarga, la descripción editada se mantiene.
+- [x] Si se borra un producto por SQL y se recarga, el resumen muestra "1 nuevos" y el producto vuelve.
+- [x] `users` tiene exactamente `admin@prueba.local` (`admin`) y `manager@prueba.local` (`manager`), y ningún
       `password_hash` contiene la contraseña en texto plano (todos empiezan por `$2`).
-- [ ] Después de `update users set role = 'manager' where email = 'admin@prueba.local'`, una recarga deja de nuevo
+- [x] Después de `update users set role = 'manager' where email = 'admin@prueba.local'`, una recarga deja de nuevo
       `role = 'admin'`.
-- [ ] Con un `CSV_PATH` que no existe, `npm run seed` sale con código 1, un mensaje que nombra la ruta y sin
+- [x] Con un `CSV_PATH` que no existe, `npm run seed` sale con código 1, un mensaje que nombra la ruta y sin
       escribir nada en la BD.
-- [ ] `npm test` pasa e incluye casos para los Ids 2, 101, 103, 104, 105, 106, 107, 108, 111, 112, 113, 114, 115,
+- [x] `npm test` pasa e incluye casos para los Ids 2, 101, 103, 104, 105, 106, 107, 108, 111, 112, 113, 114, 115,
       116, 117 y 118, más la prueba del archivo completo.
-- [ ] `npm run start:dev` arranca sin errores sobre la BD ya migrada y no modifica el esquema.
-- [ ] El `README.md` tiene "Carga inicial" completa y el tratamiento del CSV en "Supuestos y decisiones".
-- [ ] La SPEC 00 incluye el estado `skipped`.
+- [x] `npm run start:dev` arranca sin errores sobre la BD ya migrada y no modifica el esquema.
+- [x] El `README.md` tiene "Carga inicial" completa y el tratamiento del CSV en "Supuestos y decisiones".
+- [x] La SPEC 00 incluye el estado `skipped`.
 
 ## Decisiones tomadas y descartadas
 
