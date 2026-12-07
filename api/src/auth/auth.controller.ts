@@ -7,7 +7,9 @@ import {
   HttpException,
   HttpStatus,
   Post,
+  UseGuards,
 } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import type { AuthUser } from './auth-user';
@@ -21,9 +23,11 @@ export const LOGIN_WITH_GET =
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  // ThrottlerGuard corre antes de validar las credenciales: cuenta también los logins correctos.
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
   login(@Body() dto: LoginDto): Promise<LoginResponse> {
     return this.authService.login(dto.username, dto.password);
   }
