@@ -5,8 +5,8 @@ Prueba técnica "Catálogo de Productos UPC" (Gobierno de El Salvador, Desarroll
 posteriores no cuentan.
 
 Antes de hacer cualquier cosa, lee `ia/planes/01-analisis-y-plan.md`: tiene el análisis del PDF, las trampas de
-seguridad y de datos, el modelo físico, los endpoints y el orden de commits. El enunciado original está en
-`../PruebaTecnica_Productos_UPC.pdf`.
+seguridad y de datos, el modelo físico, los endpoints y el orden de commits. El enunciado original (PDF) está
+en el paquete del candidato, fuera del repositorio: `~/Downloads/paquete_candidato/PruebaTecnica_Productos_UPC.pdf`.
 
 ## Estructura
 
