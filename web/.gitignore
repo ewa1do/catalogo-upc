@@ -31,7 +31,9 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
+# web/.env se versiona: solo tiene la URL pública de la API y el evaluador no configura nada (SPEC 04).
 .env*
+!.env
 
 # vercel
 .vercel
