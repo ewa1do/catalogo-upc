@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
+import { CatalogModule } from './catalog/catalog.module';
 import { dataSourceOptions, ENV_FILE_PATH } from './database/data-source';
 import { ImportModule } from './import/import.module';
 
@@ -12,6 +13,7 @@ import { ImportModule } from './import/import.module';
     TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: true }),
     ImportModule,
     AuthModule,
+    CatalogModule,
   ],
 })
 export class AppModule {}
