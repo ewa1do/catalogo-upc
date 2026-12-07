@@ -46,6 +46,18 @@ export function ButtonLink({
   return <Link className={`${buttonClass(variant)} ${className}`} {...props} />;
 }
 
+// Enlace de vuelta al listado, arriba de las pantallas de detalle, alta y edición.
+export function BackLink() {
+  return (
+    <Link
+      href="/products"
+      className={`self-start rounded text-action underline-offset-4 hover:underline ${focusRing}`}
+    >
+      ← Productos
+    </Link>
+  );
+}
+
 export const inputClass = `block min-h-11 w-full rounded-md border border-line bg-surface px-3 text-base text-ink placeholder:text-ink-muted aria-invalid:border-danger disabled:bg-canvas disabled:text-ink-muted ${focusRing}`;
 
 // Etiqueta, control, ayuda y error de un campo. El control enlaza la ayuda y el error con

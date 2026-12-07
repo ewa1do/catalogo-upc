@@ -3,7 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { ProductList, ProductListSkeleton } from "@/components/product-list";
-import { Alert, Button, inputClass } from "@/components/ui";
+import { useAuth } from "@/components/auth-gate";
+import { Alert, Button, ButtonLink, inputClass } from "@/components/ui";
 import { normalizeText } from "@/lib/format";
 import { useProducts } from "@/lib/queries";
 import type { Product } from "@/lib/types";
@@ -56,6 +57,7 @@ export default function ProductsPage() {
   const products = useProducts();
   const [search, setSearch] = useState("");
   const notice = useNotice();
+  const isAdmin = useAuth().role === "admin";
 
   const all = products.data ?? [];
   const visible = filterProducts(all, search);
@@ -63,16 +65,23 @@ export default function ProductsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold leading-tight text-brand md:text-3xl">
-          Productos
-        </h1>
-        <p aria-live="polite" className="min-h-5 text-sm text-ink-muted">
-          {products.data &&
-            (isFiltering
-              ? `${visible.length} de ${all.length} productos`
-              : `${all.length} productos`)}
-        </p>
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold leading-tight text-brand md:text-3xl">
+            Productos
+          </h1>
+          <p aria-live="polite" className="min-h-5 text-sm text-ink-muted">
+            {products.data &&
+              (isFiltering
+                ? `${visible.length} de ${all.length} productos`
+                : `${all.length} productos`)}
+          </p>
+        </div>
+        {isAdmin && (
+          <ButtonLink href="/products/new" className="w-full md:w-auto">
+            Nuevo producto
+          </ButtonLink>
+        )}
       </div>
 
       {notice && <Alert tone="success">{notice}</Alert>}
@@ -94,9 +103,10 @@ export default function ProductsPage() {
       )}
 
       {products.data?.length === 0 && (
-        <p className="rounded-lg border border-line bg-surface p-6">
-          El catálogo no tiene productos.
-        </p>
+        <div className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6">
+          <p>El catálogo no tiene productos.</p>
+          {isAdmin && <ButtonLink href="/products/new">Nuevo producto</ButtonLink>}
+        </div>
       )}
 
       {all.length > 0 && (

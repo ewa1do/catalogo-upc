@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "./api";
-import type { Product } from "./types";
+import type { Category, Product, ProductInput } from "./types";
 
 // Lecturas y escrituras de la API con TanStack Query. Las claves están en la SPEC 04.
 
@@ -29,5 +29,22 @@ export function useDeleteProduct() {
       queryClient.removeQueries({ queryKey: ["products", String(product.id)] });
       return queryClient.invalidateQueries({ queryKey: ["products"], exact: true });
     },
+  });
+}
+
+export function useCategories() {
+  return useQuery<Category[], ApiError>({
+    queryKey: ["categories"],
+    queryFn: () => apiFetch<Category[]>("/categories"),
+  });
+}
+
+export function useCreateProduct() {
+  const queryClient = useQueryClient();
+  return useMutation<Product, ApiError, ProductInput>({
+    mutationFn: (input) =>
+      apiFetch<Product>("/products", { method: "POST", body: input }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["products"], exact: true }),
   });
 }

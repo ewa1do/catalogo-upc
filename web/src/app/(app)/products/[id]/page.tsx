@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-gate";
 import { DeleteProductDialog } from "@/components/delete-product-dialog";
 import {
   Alert,
+  BackLink,
   Badge,
   Button,
   ButtonLink,
@@ -125,16 +126,6 @@ function isClientError(status: number): boolean {
   return status >= 400 && status < 500;
 }
 
-function BackLink() {
-  return (
-    <Link
-      href="/products"
-      className="self-start rounded text-action underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-    >
-      ← Productos
-    </Link>
-  );
-}
 
 function DetailSkeleton() {
   return (
