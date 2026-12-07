@@ -1,6 +1,6 @@
 # SPEC 05 — Salud de la API, cierre de las pruebas y proyecto completo en Docker
 
-> **Estado:** APROBADO
+> **Estado:** Implementado
 > **Depende de:** SPEC 00, SPEC 01, SPEC 03, SPEC 04
 > **Fecha:** 2026-12-07
 > **Objetivo:** Agregar `GET /health` con Terminus, cerrar HU-E1 con una prueba unitaria del DTO de productos y
