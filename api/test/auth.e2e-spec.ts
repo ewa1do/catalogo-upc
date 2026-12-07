@@ -189,6 +189,13 @@ describe('POST /auth/login (e2e)', () => {
     }).expect(200);
   });
 
+  it('username de solo espacios: 400', async () => {
+    const res = await login({ username: '   ', password: 'Admin123!' }).expect(
+      400,
+    );
+    expect(body(res).message).toContain('username es obligatorio');
+  });
+
   it('body sin password: 400', async () => {
     const res = await login({ username: 'admin@prueba.local' }).expect(400);
     expect(body(res).message).toContain('password es obligatorio');
