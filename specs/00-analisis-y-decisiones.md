@@ -125,6 +125,8 @@ csv_import_rows (id, file_sha256, line_number, source_id, columnas crudas text�
   páginas `/login`, `/products`, `/products/new`, `/products/[id]` y `/products/[id]/edit`.
 - `docker-compose.yml` del evaluador, extendido con el perfil `app` (SPEC 05): servicios `seed`, `api` y `web`.
   `docker compose up -d` sin perfil sigue levantando solo `db`.
+- Demo en línea (extra, SPEC 07): la API y su PostgreSQL corren en Railway, y el Front en Vercel. La evaluación
+  sigue siendo local.
 
 Endpoints:
 
@@ -158,6 +160,7 @@ Cada una se crea con `/spec`, se aprueba a mano y se implementa con `/spec-impl`
 | `04-front-completo` | HU-02, HU-03 y HU-04 (Front) y HU-E3: login, logout, listado, detalle, crear, editar, eliminar, selects dependientes, ocultar acciones al manager | 02, 03 |
 | `05-salud-pruebas-y-docker` | HU-E1 (cierre: prueba unitaria del DTO), HU-E2 (`/health` con Terminus como healthcheck) y el compose completo con el perfil `app` | 01, 03, 04 |
 | `06-listado-paginado-y-generador-upc` | Mejora de HU-02: orden, búsqueda y paginación de `GET /products` en la API, selects de orden y tamaño de página en `/products`, y botón "Generar UPC" en el alta | 03, 04 |
+| `07-despliegue-railway-y-vercel` | Extra: demo en línea con la API y PostgreSQL en Railway y el Front en Vercel, `trust proxy` con `TRUST_PROXY=1` para que el límite de login siga siendo por IP | 02, 05 |
 
 Hitos sugeridos (hora de El Salvador): API (01 a 03) ~4:00 p. m., Front (04) ~7:00 p. m., extras y docs
 ~9:00 p. m., push final con margen antes de las 10:00 p. m.
