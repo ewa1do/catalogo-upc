@@ -123,7 +123,8 @@ csv_import_rows (id, file_sha256, line_number, source_id, columnas crudas text�
   `@Roles` y `@CurrentUser`).
 - `web/`: Next.js 16 (App Router), cliente `src/lib/api.ts` que agrega el token, sesión en `localStorage` y
   páginas `/login`, `/products`, `/products/new`, `/products/[id]` y `/products/[id]/edit`.
-- `docker-compose.yml` del evaluador, extendido solo si se hace HU-E2.
+- `docker-compose.yml` del evaluador, extendido con el perfil `app` (SPEC 05): servicios `seed`, `api` y `web`.
+  `docker compose up -d` sin perfil sigue levantando solo `db`.
 
 Endpoints:
 
@@ -154,7 +155,7 @@ Cada una se crea con `/spec`, se aprueba a mano y se implementa con `/spec-impl`
 | `02-autenticacion-y-roles` | HU-03 (API), HU-04 #4: login, JWT, guards de token y de rol | 01 |
 | `03-api-productos-y-catalogo` | HU-02 (API): CRUD, endpoints de categorías, validaciones, 404/409, filtro de errores | 01, 02 |
 | `04-front-completo` | HU-02, HU-03 y HU-04 (Front) y HU-E3: login, logout, listado, detalle, crear, editar, eliminar, selects dependientes, ocultar acciones al manager | 02, 03 |
-| `05-extras-pruebas-y-salud` | HU-E1 y HU-E2: Jest y `/health` con healthcheck | 03 |
+| `05-salud-pruebas-y-docker` | HU-E1 (cierre: prueba unitaria del DTO), HU-E2 (`/health` con Terminus como healthcheck) y el compose completo con el perfil `app` | 01, 03, 04 |
 
 Hitos sugeridos (hora de El Salvador): API (01 a 03) ~4:00 p. m., Front (04) ~7:00 p. m., extras y docs
 ~9:00 p. m., push final con margen antes de las 10:00 p. m.
