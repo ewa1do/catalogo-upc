@@ -36,5 +36,63 @@ services:
       db:
         condition: service_healthy
 
+  # --- Proyecto completo en Docker (SPEC 05) ---
+  # Se levanta con: docker compose --profile app up -d --build
+  # Sin el perfil, `docker compose up -d` sigue levantando solo la BD.
+
+  # Carga inicial: aplica las migraciones, carga el CSV y termina. Es idempotente: repetirla no duplica nada.
+  seed:
+    image: prueba-upc-api
+    build: ./api
+    container_name: prueba-upc-seed
+    profiles: ["app"]
+    command: ["node", "dist/import/seed.js"]
+    env_file: .env
+    environment:
+      # Dentro de la red de Docker la BD es el host `db`, no localhost.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}
+      CSV_PATH: /data/productos.csv
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: prueba-upc-api
+    build: ./api
+    container_name: prueba-upc-api
+    profiles: ["app"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      # La API arranca solo si la carga terminó bien: así no compiten por las migraciones.
+      seed:
+        condition: service_completed_successfully
+    # HU-E2: /health responde 503 si la BD no contesta, y wget sale con error.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # El navegador del evaluador llama a la API en localhost:3000 (NEXT_PUBLIC_API_URL, fija al construir).
+  web:
+    image: prueba-upc-web
+    build: ./web
+    container_name: prueba-upc-web
+    profiles: ["app"]
+    ports:
+      - "3001:3001"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
