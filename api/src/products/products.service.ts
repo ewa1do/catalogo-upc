@@ -1,6 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
+import { AuthUser } from '../auth/auth-user';
+import { Category } from '../catalog/entities/category.entity';
+import { Subcategory } from '../catalog/entities/subcategory.entity';
+import { ProductInputDto } from './dto/product-input.dto';
 import { Product } from './entities/product.entity';
 import { ProductResponse, toProductResponse } from './product-response';
 
@@ -8,6 +17,10 @@ import { ProductResponse, toProductResponse } from './product-response';
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private readonly products: Repository<Product>,
+    @InjectRepository(Category)
+    private readonly categories: Repository<Category>,
+    @InjectRepository(Subcategory)
+    private readonly subcategories: Repository<Subcategory>,
   ) {}
 
   // Todos, sin paginar: el PDF pide "todos" y son unos 110 (ver README, "Supuestos y decisiones").
@@ -23,6 +36,27 @@ export class ProductsService {
     return toProductResponse(await this.findEntity(id));
   }
 
+  // La auditoría la asigna la API a partir del token, nunca el body. Al crear, updatedDate y modifiedBy son
+  // iguales a dateAdded y addedBy, como en los datos del CSV.
+  async create(dto: ProductInputDto, user: AuthUser): Promise<ProductResponse> {
+    const subcategory = await this.findClassification(
+      dto.categoryCode,
+      dto.subCategoryCode,
+    );
+    const now = new Date();
+    const product = this.products.create({
+      upcCode: dto.upcCode,
+      upcDescription: dto.upcDescription ?? null,
+      subcategoryCode: subcategory.code,
+      subcategory,
+      dateAdded: now,
+      addedBy: user.email,
+      updatedDate: now,
+      modifiedBy: user.email,
+    });
+    return toProductResponse(await this.save(product));
+  }
+
   // Con la subcategoría cargada, que es de donde sale categoryCode.
   private async findEntity(id: number): Promise<Product> {
     const product = await this.products.findOne({
@@ -34,4 +68,57 @@ export class ProductsService {
     }
     return product;
   }
+
+  // Valida, en este orden, que la categoría exista, que la subcategoría exista y que sea de esa categoría.
+  // Devuelve la subcategoría para asignarla al producto.
+  private async findClassification(
+    categoryCode: string,
+    subCategoryCode: string,
+  ): Promise<Subcategory> {
+    if (!(await this.categories.existsBy({ code: categoryCode }))) {
+      throw new BadRequestException(`La categoría ${categoryCode} no existe`);
+    }
+    const subcategory = await this.subcategories.findOneBy({
+      code: subCategoryCode,
+    });
+    if (!subcategory) {
+      throw new BadRequestException(
+        `La subcategoría ${subCategoryCode} no existe`,
+      );
+    }
+    if (subcategory.categoryCode !== categoryCode) {
+      throw new BadRequestException(
+        `La subcategoría ${subCategoryCode} no pertenece a la categoría ${categoryCode}`,
+      );
+    }
+    return subcategory;
+  }
+
+  // El 409 sale del UNIQUE de la BD y no de una consulta previa: no hay condición de carrera entre consultar
+  // y guardar (decisión 9 de la SPEC 00).
+  private async save(product: Product): Promise<Product> {
+    try {
+      return await this.products.save(product);
+    } catch (error) {
+      if (isDuplicateUpc(error)) {
+        throw new ConflictException(
+          `Ya existe un producto con el UPC ${product.upcCode}`,
+        );
+      }
+      throw error;
+    }
+  }
+}
+
+// 23505 es unique_violation en PostgreSQL. Se comprueba también el nombre de la restricción, para no
+// confundir el UPC con otro UNIQUE que se agregue en el futuro.
+export function isDuplicateUpc(error: unknown): boolean {
+  if (!(error instanceof QueryFailedError)) {
+    return false;
+  }
+  const { code, constraint } = error.driverError as {
+    code?: string;
+    constraint?: string;
+  };
+  return code === '23505' && constraint === 'UQ_products_upc_code';
 }

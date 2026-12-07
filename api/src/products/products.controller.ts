@@ -1,5 +1,10 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import type { AuthUser } from '../auth/auth-user';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { ParseIdPipe } from '../common/pipes/parse-id.pipe';
+import { UserRole } from '../users/user-role.enum';
+import { ProductInputDto } from './dto/product-input.dto';
 import { ProductResponse } from './product-response';
 import { ProductsService } from './products.service';
 
@@ -16,5 +21,14 @@ export class ProductsController {
   @Get(':id')
   findOne(@Param('id', ParseIdPipe) id: number): Promise<ProductResponse> {
     return this.productsService.findOne(id);
+  }
+
+  @Post()
+  @Roles(UserRole.Admin)
+  create(
+    @Body() dto: ProductInputDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ProductResponse> {
+    return this.productsService.create(dto, user);
   }
 }
