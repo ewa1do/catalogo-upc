@@ -1,6 +1,6 @@
 # SPEC 04 — Front completo: sesión, catálogo de productos y formularios
 
-> **Estado:** APROBADO
+> **Estado:** Implementado
 > **Depende de:** SPEC 00, SPEC 02, SPEC 03
 > **Fecha:** 2026-12-07
 > **Objetivo:** Construir en `web/` todas las pantallas del catálogo (login, logout, listado, detalle, crear, editar y eliminar con selects dependientes), responsive y mobile-first, con un estilo corporativo propio (HU-02, HU-03 y HU-04 en el Front, y HU-E3).
@@ -372,52 +372,52 @@ anteriores). Un commit por paso.
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` pasan en `web/` sin errores.
-- [ ] `web/.env` está versionado con `NEXT_PUBLIC_API_URL` y no contiene `JWT_SECRET`.
-- [ ] Ninguna petición del Front lleva el header `X-Jwt-Secret` ni un campo `token` en el body (pestaña Red del
+- [x] `npm run build` y `npm run lint` pasan en `web/` sin errores.
+- [x] `web/.env` está versionado con `NEXT_PUBLIC_API_URL` y no contiene `JWT_SECRET`.
+- [x] Ninguna petición del Front lleva el header `X-Jwt-Secret` ni un campo `token` en el body (pestaña Red del
       navegador).
-- [ ] Sin sesión, abrir `/products`, `/products/1`, `/products/new` o `/products/1/edit` lleva a `/login`.
-- [ ] Con `admin@prueba.local` / `Admin123!`, el login guarda `catalogo-upc.session` en `localStorage` y lleva a
+- [x] Sin sesión, abrir `/products`, `/products/1`, `/products/new` o `/products/1/edit` lleva a `/login`.
+- [x] Con `admin@prueba.local` / `Admin123!`, el login guarda `catalogo-upc.session` en `localStorage` y lleva a
       `/products`.
-- [ ] Una contraseña incorrecta muestra `Usuario o contraseña incorrectos.` y no guarda nada.
-- [ ] Recargar `/products` con sesión mantiene al usuario dentro.
-- [ ] "Cerrar sesión" borra `catalogo-upc.session` y vuelve a `/login`. Volver atrás en el navegador no muestra
+- [x] Una contraseña incorrecta muestra `Usuario o contraseña incorrectos.` y no guarda nada.
+- [x] Recargar `/products` con sesión mantiene al usuario dentro.
+- [x] "Cerrar sesión" borra `catalogo-upc.session` y vuelve a `/login`. Volver atrás en el navegador no muestra
       datos.
-- [ ] Reemplazar el token guardado por un valor inválido y recargar lleva a `/login?sesion=vencida`, con el aviso
+- [x] Reemplazar el token guardado por un valor inválido y recargar lleva a `/login?sesion=vencida`, con el aviso
       de sesión vencida.
-- [ ] El listado muestra descripción, UPC, categoría, subcategoría, fecha de alta y fecha de modificación de todos
+- [x] El listado muestra descripción, UPC, categoría, subcategoría, fecha de alta y fecha de modificación de todos
       los productos que devuelve `GET /products`.
-- [ ] El UPC `010433218194` se ve con el cero a la izquierda, en Plex Mono.
-- [ ] Las fechas se ven en hora de El Salvador (UTC−6), y el atributo `dateTime` de `<time>` tiene el valor UTC de
+- [x] El UPC `010433218194` se ve con el cero a la izquierda, en Plex Mono.
+- [x] Las fechas se ven en hora de El Salvador (UTC−6), y el atributo `dateTime` de `<time>` tiene el valor UTC de
       la API.
-- [ ] A 360 px de ancho, el listado se ve como tarjetas sin scroll horizontal. Desde 768 px se ve como tabla.
-- [ ] Escribir en "Buscar" filtra por UPC o descripción y actualiza "N de M productos". Un texto sin resultados
+- [x] A 360 px de ancho, el listado se ve como tarjetas sin scroll horizontal. Desde 768 px se ve como tabla.
+- [x] Escribir en "Buscar" filtra por UPC o descripción y actualiza "N de M productos". Un texto sin resultados
       muestra "Limpiar búsqueda".
-- [ ] `/products/:id` muestra todos los campos del producto, con el UPC como título.
-- [ ] `/products/999999` muestra `No existe un producto con el id 999999.`
-- [ ] Como manager, ni el listado ni el detalle muestran "Nuevo producto", "Editar" ni "Eliminar".
-- [ ] Como manager, abrir `/products/new` o `/products/1/edit` muestra `No tienes permiso para crear ni editar
+- [x] `/products/:id` muestra todos los campos del producto, con el UPC como título.
+- [x] `/products/999999` muestra `No existe un producto con el id 999999.`
+- [x] Como manager, ni el listado ni el detalle muestran "Nuevo producto", "Editar" ni "Eliminar".
+- [x] Como manager, abrir `/products/new` o `/products/1/edit` muestra `No tienes permiso para crear ni editar
       productos.`
-- [ ] Guardar el formulario vacío marca UPC, categoría y subcategoría como obligatorios, lleva el foco al UPC y no
+- [x] Guardar el formulario vacío marca UPC, categoría y subcategoría como obligatorios, lleva el foco al UPC y no
       hace ninguna petición a la API.
-- [ ] Un UPC de 11 dígitos o con letras muestra `El UPC debe tener exactamente 12 dígitos.` sin llamar a la API.
-- [ ] Un UPC ya registrado muestra `Ya existe un producto con el UPC …` bajo el campo UPC (`409` de la API).
-- [ ] La subcategoría está deshabilitada sin categoría. Cambiar la categoría limpia la subcategoría elegida y
+- [x] Un UPC de 11 dígitos o con letras muestra `El UPC debe tener exactamente 12 dígitos.` sin llamar a la API.
+- [x] Un UPC ya registrado muestra `Ya existe un producto con el UPC …` bajo el campo UPC (`409` de la API).
+- [x] La subcategoría está deshabilitada sin categoría. Cambiar la categoría limpia la subcategoría elegida y
       muestra solo subcategorías de la nueva categoría.
-- [ ] Crear un producto lleva a `/products` con "Producto creado." y el producto aparece en el listado.
-- [ ] Editar un producto lleva a `/products` con "Cambios guardados." y el listado muestra la nueva fecha de
+- [x] Crear un producto lleva a `/products` con "Producto creado." y el producto aparece en el listado.
+- [x] Editar un producto lleva a `/products` con "Cambios guardados." y el listado muestra la nueva fecha de
       modificación. Recargar la página ya no muestra el aviso.
-- [ ] El formulario de edición muestra la auditoría en solo lectura y el body del `PUT` solo tiene `upcCode`,
+- [x] El formulario de edición muestra la auditoría en solo lectura y el body del `PUT` solo tiene `upcCode`,
       `upcDescription`, `categoryCode` y `subCategoryCode`.
-- [ ] "Eliminar" abre un diálogo que nombra el producto y su UPC. "Cancelar" y Esc lo cierran sin borrar.
+- [x] "Eliminar" abre un diálogo que nombra el producto y su UPC. "Cancelar" y Esc lo cierran sin borrar.
       "Eliminar producto" lo borra con `DELETE /products/:id`, y el listado muestra "Producto eliminado." sin ese
       producto.
-- [ ] Con la API apagada, el listado muestra `No se pudo conectar con la API en http://localhost:3000. Verifica que
+- [x] Con la API apagada, el listado muestra `No se pudo conectar con la API en http://localhost:3000. Verifica que
       esté levantada.` y el botón "Reintentar".
-- [ ] Todos los controles se pueden usar solo con el teclado y tienen el foco visible.
-- [ ] Ningún estilo usa gradientes (`grep -rn "gradient" web/src` no devuelve nada).
-- [ ] El `README.md` tiene la sección "Front" y las desviaciones del paso 13 en "Supuestos y decisiones".
-- [ ] La SPEC 00 lista `04-front-completo` y `05-extras-pruebas-y-salud` en la hoja de ruta, y `grep -rn "SPEC 06"
+- [x] Todos los controles se pueden usar solo con el teclado y tienen el foco visible.
+- [x] Ningún estilo usa gradientes (`grep -rn "gradient" web/src` no devuelve nada).
+- [x] El `README.md` tiene la sección "Front" y las desviaciones del paso 13 en "Supuestos y decisiones".
+- [x] La SPEC 00 lista `04-front-completo` y `05-extras-pruebas-y-salud` en la hoja de ruta, y `grep -rn "SPEC 06"
       specs` no devuelve nada.
 
 ## Decisiones tomadas y descartadas
