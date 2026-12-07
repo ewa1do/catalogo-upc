@@ -1,6 +1,6 @@
 # SPEC 00 — Análisis del enunciado y decisiones transversales
 
-> **Estado:** Borrador
+> **Estado:** APROBADO
 > **Depende de:** ninguna
 > **Fecha:** 2026-12-07
 > **Objetivo:** Fijar las decisiones de seguridad, datos y arquitectura que todas las demás specs heredan.

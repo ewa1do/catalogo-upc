@@ -6,7 +6,7 @@
 
 > OK, vamos a actualizar la carpeta de ia por una de specs, trabajaremos usando el spec-driven-development usando
 > la skill /spec movamos todo lo que dice la carpeta de IA la carpeta de specs, analizando detalladamente cual
-> seria el siguiente spec, la carpeta de prompts no creo que sea necesaria
+> seria el siguiente spec
 
 ## Qué respondió la IA y qué decidí
 
