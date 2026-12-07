@@ -134,13 +134,14 @@ Endpoints:
 | GET | `/auth/me`: devuelve el usuario del token (SPEC 02) | admin, manager |
 | GET | `/products`, `/products/:id` | admin, manager |
 | POST | `/products` | admin |
-| PATCH | `/products/:id` | admin |
+| PUT | `/products/:id`: body completo, el mismo que el `POST` (SPEC 03) | admin |
 | DELETE | `/products/:id` | admin |
+| GET | `/products/:id/delete`: responde `405` con `Allow: DELETE` y explica que se use el `DELETE` (decisión 7, SPEC 03) | público |
 | GET | `/categories`, `/categories/:categoryCode/subcategories` | admin, manager |
 | GET | `/health` (extra) | público |
 
 Códigos de respuesta: 400 validación, 401 sin token, token inválido o credenciales incorrectas, 403 rol,
-404 inexistente, 405 login por `GET`, 409 UPC duplicado, 429 límite de intentos de login (5 por minuto
+404 inexistente, 405 login por `GET` y borrado por `GET /products/:id/delete`, 409 UPC duplicado, 429 límite de intentos de login (5 por minuto
 por IP, SPEC 02) y 500 genérico con `requestId`.
 
 ## Hoja de ruta de specs
