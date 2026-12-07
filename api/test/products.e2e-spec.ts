@@ -45,7 +45,7 @@ function notFound(id: number): never {
 }
 
 const fakeProductsService = {
-  findAll: () => Promise.resolve([PRODUCT]),
+  findAll: () => Promise.resolve({ items: [PRODUCT], total: 1 }),
   findOne: (id: number) => {
     if (id === FAILING_ID) {
       return Promise.reject(new Error(DB_ERROR));

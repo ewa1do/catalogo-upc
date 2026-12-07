@@ -10,13 +10,17 @@ import {
   Param,
   Post,
   Put,
+  Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { ParseIdPipe } from '../common/pipes/parse-id.pipe';
 import { UserRole } from '../users/user-role.enum';
+import { ListProductsQueryDto } from './dto/list-products-query.dto';
 import { ProductInputDto } from './dto/product-input.dto';
 import { ProductResponse } from './product-response';
 import { ProductsService } from './products.service';
@@ -29,9 +33,16 @@ export const DELETE_WITH_GET =
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
+  // El body sigue siendo el arreglo del PDF. El total para paginar va en X-Total-Count, en toda respuesta 200,
+  // con o sin parámetros (SPEC 06). passthrough: Nest sigue serializando lo que se devuelve.
   @Get()
-  findAll(): Promise<ProductResponse[]> {
-    return this.productsService.findAll();
+  async findAll(
+    @Query() query: ListProductsQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ProductResponse[]> {
+    const { items, total } = await this.productsService.findAll(query);
+    res.setHeader('X-Total-Count', String(total));
+    return items;
   }
 
   @Get(':id')
