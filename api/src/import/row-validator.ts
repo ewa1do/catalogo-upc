@@ -176,3 +176,46 @@ export function validateRow(lineNumber: number, raw: string[]): RowResult {
   }
   return result;
 }
+
+/**
+ * Valida el archivo completo, en su orden. Además de `validateRow`:
+ * - una fila idéntica a otra anterior se omite (`skipped`, `duplicate_row`);
+ * - una fila válida cuyo UPC ya cargó una fila anterior se rechaza (`duplicate_upc`). Se evalúa al
+ *   final y solo si la fila no tenía otro rechazo.
+ */
+export function validateRows(
+  rows: { lineNumber: number; raw: string[] }[],
+): RowResult[] {
+  const seenRows = new Set<string>();
+  const loadedUpcs = new Set<string>();
+
+  return rows.map(({ lineNumber, raw }) => {
+    const rowKey = JSON.stringify(raw);
+    if (seenRows.has(rowKey)) {
+      return {
+        lineNumber,
+        raw,
+        columns: raw,
+        status: 'skipped',
+        reasons: ['duplicate_row'],
+      };
+    }
+    seenRows.add(rowKey);
+
+    const result = validateRow(lineNumber, raw);
+    if (!result.product) return result;
+
+    if (loadedUpcs.has(result.product.upcCode)) {
+      const reasons = [...result.reasons, 'duplicate_upc'];
+      return {
+        lineNumber,
+        raw,
+        columns: result.columns,
+        status: 'rejected',
+        reasons,
+      };
+    }
+    loadedUpcs.add(result.product.upcCode);
+    return result;
+  });
+}
