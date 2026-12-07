@@ -8,7 +8,7 @@ import { DeleteProductDialog } from "./delete-product-dialog";
 import { Badge, Button, DateTime, UpcCode, buttonClass } from "./ui";
 
 // Tabla desde md y tarjetas en el móvil: en 360 px las seis columnas no caben sin scroll horizontal.
-// "Ver" siempre. "Eliminar" solo para admin: el rol sale de /auth/me.
+// "Ver" siempre. "Editar" y "Eliminar" solo para admin: el rol sale de /auth/me.
 export function ProductList({ products }: { products: Product[] }) {
   const isAdmin = useAuth().role === "admin";
   const [toDelete, setToDelete] = useState<Product | null>(null);
@@ -130,6 +130,15 @@ function RowActions({
       >
         Ver
       </Link>
+      {isAdmin && (
+        <Link
+          href={`/products/${product.id}/edit`}
+          className={buttonClass("text")}
+          aria-label={`Editar ${product.upcCode}`}
+        >
+          Editar
+        </Link>
+      )}
       {isAdmin && (
         <Button
           variant="text-danger"

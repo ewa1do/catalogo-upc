@@ -60,3 +60,17 @@ export function useCreateProduct() {
       queryClient.invalidateQueries({ queryKey: ["products"], exact: true }),
   });
 }
+
+// El body del PUT lleva solo los cuatro campos. Invalidar ["products"] recarga el listado y también el detalle
+// ["products", id], porque TanStack Query compara las claves por prefijo.
+export function useUpdateProduct(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation<Product, ApiError, ProductInput>({
+    mutationFn: (input) =>
+      apiFetch<Product>(`/products/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: input,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+  });
+}
