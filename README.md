@@ -72,7 +72,7 @@ Un extra: la evaluación sigue siendo local, con `docker compose --profile app u
 
 | Qué | URL |
 |---|---|
-| Front (Vercel) | https://web-henna-one-60.vercel.app |
+| Front (Vercel) | https://catalogo-upc.vercel.app |
 | API (Railway) | https://api-production-d6d2d308.up.railway.app ([`/health`](https://api-production-d6d2d308.up.railway.app/health)) |
 
 Se entra con las mismas [credenciales de prueba](#credenciales-de-prueba) que en local.
@@ -669,9 +669,9 @@ línea es un extra: el PDF evalúa el proyecto en la máquina del evaluador.
 - **Las credenciales semilla del README también en producción.** El evaluador entra sin pedir nada. **Riesgo:**
   cualquiera puede borrar o editar productos. Repetir la carga restaura los borrados. **Alternativa:** un admin
   privado, con el que la demo no mostraría el CRUD.
-- **`CORS_ORIGIN` con un solo origen, el dominio de producción de Vercel**, sin cambiar el código de CORS. El
-  proyecto de Vercel se llama `web`, no `catalogo-upc` como decía la spec, y su URL pública es
-  `web-henna-one-60.vercel.app`. Los alias `*-ewa1dos-projects.vercel.app` piden iniciar sesión en Vercel.
+- **`CORS_ORIGIN` con un solo origen, el dominio de producción de Vercel**, sin cambiar el código de CORS:
+  `https://catalogo-upc.vercel.app`. Las demás URLs de Vercel (los previews y los alias del equipo) no pueden
+  llamar a la API.
   **Riesgo:** los previews de Vercel no pueden llamar a la API. **Alternativa:** varios orígenes separados por
   comas, que amplían la superficie.
 - **Railway en vez de Render**, la idea inicial: el plan gratis de Render duerme la API a los 15 minutos, y el
