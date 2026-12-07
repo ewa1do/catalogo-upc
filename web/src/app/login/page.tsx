@@ -21,12 +21,13 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  // El body usa `username`, el nombre del parámetro del PDF (SPEC 02).
+  // El body usa `username`, el nombre del parámetro del PDF (SPEC 02). El email va sin espacios en los
+  // extremos; la contraseña se manda tal cual.
   const login = useMutation<Session, ApiError>({
     mutationFn: () =>
       apiFetch<Session>("/auth/login", {
         method: "POST",
-        body: { username: email, password },
+        body: { username: email.trim(), password },
       }),
     onSuccess: (session) => {
       saveSession(session);
