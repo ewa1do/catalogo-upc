@@ -4,9 +4,15 @@ import {
   ValidationError,
   ValidationPipe,
 } from '@nestjs/common';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { requestIdMiddleware } from './common/request-id.middleware';
 
 // Configuración que comparten main.ts y las pruebas e2e, para que las pruebas usen la misma app que se ejecuta.
 export function configureApp(app: INestApplication): void {
+  // Primero el requestId: así lo tiene toda petición, aunque falle en el parser del body o en un guard.
+  app.use(requestIdMiddleware);
+  // Todos los errores con el mismo formato: statusCode, error, message y requestId.
+  app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // quita del body lo que el DTO no declara...
