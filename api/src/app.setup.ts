@@ -4,11 +4,19 @@ import {
   ValidationError,
   ValidationPipe,
 } from '@nestjs/common';
+import type { Express } from 'express';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { requestIdMiddleware } from './common/request-id.middleware';
 
 // Configuración que comparten main.ts y las pruebas e2e, para que las pruebas usen la misma app que se ejecuta.
 export function configureApp(app: INestApplication): void {
+  // Detrás del proxy de Railway, req.ip sería la IP del proxy para todos: el límite de login sería global.
+  // Solo con TRUST_PROXY=1: sin proxy, confiar en X-Forwarded-For dejaría saltar el límite falseando el header.
+  if (process.env.TRUST_PROXY === '1') {
+    // getInstance() viene tipado como any: es la app de Express que Nest usa por debajo.
+    const express = app.getHttpAdapter().getInstance() as Express;
+    express.set('trust proxy', 1);
+  }
   // Primero el requestId: así lo tiene toda petición, aunque falle en el parser del body o en un guard.
   app.use(requestIdMiddleware);
   // Todos los errores con el mismo formato: statusCode, error, message y requestId.
