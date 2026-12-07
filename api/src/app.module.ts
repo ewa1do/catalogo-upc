@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
 import { dataSourceOptions, ENV_FILE_PATH } from './database/data-source';
 import { ImportModule } from './import/import.module';
 
@@ -12,8 +11,7 @@ import { ImportModule } from './import/import.module';
     // Las migraciones pendientes se aplican solas al arrancar la API y el seed.
     TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: true }),
     ImportModule,
+    AuthModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}

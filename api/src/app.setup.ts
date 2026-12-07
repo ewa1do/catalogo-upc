@@ -1,0 +1,35 @@
+import {
+  BadRequestException,
+  INestApplication,
+  ValidationError,
+  ValidationPipe,
+} from '@nestjs/common';
+
+// Configuración que comparten main.ts y las pruebas e2e, para que las pruebas usen la misma app que se ejecuta.
+export function configureApp(app: INestApplication): void {
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // quita del body lo que el DTO no declara...
+      forbidNonWhitelisted: true, // ...y en vez de quitarlo en silencio, responde 400
+      transform: true,
+      exceptionFactory: (errors) => new BadRequestException(toMessages(errors)),
+    }),
+  );
+  // Como lista y no como string: así el paquete cors compara el Origin de la petición y, si no coincide,
+  // no manda Access-Control-Allow-Origin. Con un string lo mandaría siempre, venga de donde venga.
+  app.enableCors({
+    origin: [process.env.CORS_ORIGIN ?? 'http://localhost:3001'],
+  });
+}
+
+// Los mensajes de los DTO ya están en español. El de un campo que el DTO no declara lo pone class-validator
+// en inglés ("property role should not exist"), así que ese se traduce aquí.
+function toMessages(errors: ValidationError[]): string[] {
+  return errors.flatMap((error) =>
+    Object.entries(error.constraints ?? {}).map(([rule, message]) =>
+      rule === 'whitelistValidation'
+        ? `El campo ${error.property} no está permitido`
+        : message,
+    ),
+  );
+}
