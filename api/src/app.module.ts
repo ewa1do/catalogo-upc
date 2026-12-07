@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { dataSourceOptions, ENV_FILE_PATH } from './database/data-source';
+import { HealthModule } from './health/health.module';
 import { ImportModule } from './import/import.module';
 import { ProductsModule } from './products/products.module';
 
@@ -16,6 +17,7 @@ import { ProductsModule } from './products/products.module';
     AuthModule,
     CatalogModule,
     ProductsModule,
+    HealthModule,
   ],
 })
 export class AppModule {}
