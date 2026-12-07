@@ -259,8 +259,8 @@ describe('Límite de intentos de login (e2e)', () => {
   });
 });
 
-// El límite cuenta por req.ip. Con TRUST_PROXY=1 (producción, detrás del proxy de Railway), req.ip sale de la
-// última dirección de X-Forwarded-For. Sin la variable (local), el header se ignora.
+// El límite cuenta por req.ip. Con TRUST_PROXY=N, req.ip sale de X-Forwarded-For, contando N saltos desde el
+// final (con 1, la última dirección). Sin la variable (local), el header se ignora.
 describe('Límite de intentos de login detrás de un proxy (e2e)', () => {
   const credentials = {
     username: 'admin@prueba.local',
@@ -292,6 +292,36 @@ describe('Límite de intentos de login detrás de un proxy (e2e)', () => {
       }
       await loginFrom('203.0.113.2').expect(200);
       await loginFrom('203.0.113.1').expect(429);
+    });
+  });
+
+  // Como en Railway: el borde agrega su propia IP al final de X-Forwarded-For, y la del cliente queda antes.
+  describe('con TRUST_PROXY=2', () => {
+    let app: INestApplication<App>;
+
+    beforeAll(async () => {
+      process.env.TRUST_PROXY = '2';
+      app = await createApp();
+    });
+    afterAll(async () => {
+      delete process.env.TRUST_PROXY;
+      await app.close();
+    });
+
+    const loginFrom = (forwardedFor: string) =>
+      request(app.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', forwardedFor)
+        .send(credentials);
+
+    it('cuenta por la IP del cliente aunque cambie la del borde, y falsear el header no salta el límite', async () => {
+      // El cliente 203.0.113.1 entra cada vez por un borde distinto.
+      for (let i = 0; i < 5; i++) {
+        await loginFrom(`203.0.113.1, 10.0.0.${i}`).expect(200);
+      }
+      // Un cliente que manda su propio X-Forwarded-For: el borde agrega después la IP real y la suya.
+      await loginFrom('198.51.100.9, 203.0.113.1, 10.0.0.9').expect(429);
+      await loginFrom('203.0.113.2, 10.0.0.1').expect(200);
     });
   });
 
