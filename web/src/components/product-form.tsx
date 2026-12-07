@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import type { ApiError } from "@/lib/api";
 import { useCategories, useSubcategories } from "@/lib/queries";
 import type { Product, ProductInput } from "@/lib/types";
+import { generateUpc } from "@/lib/upc";
 import {
   Alert,
   Button,
@@ -75,6 +76,8 @@ export function ProductForm({
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitted, setSubmitted] = useState(false);
+  // El 409 que ya se resolvió generando otro UPC: deja de mostrarse bajo el campo hasta el próximo envío.
+  const [dismissedApiError, setDismissedApiError] = useState<ApiError | null>(null);
   const categories = useCategories();
   const subcategories = useSubcategories(values.categoryCode);
 
@@ -94,6 +97,14 @@ export function ProductForm({
   // Selects dependientes: otra categoría deja la subcategoría vacía, porque la elegida ya no le pertenece.
   function setCategory(categoryCode: string) {
     setValues((current) => ({ ...current, categoryCode, subCategoryCode: "" }));
+  }
+
+  // Solo en el alta (SPEC 06): cambiar el UPC de un producto existente por uno al azar no es un caso de uso real.
+  // Llena el campo y borra su error, también el 409 de un UPC que ya existía.
+  function fillGeneratedUpc() {
+    setField("upcCode", generateUpc());
+    setErrors((current) => ({ ...current, upcCode: undefined }));
+    setDismissedApiError(apiError);
   }
 
   // Después del primer envío, se vuelve a validar al salir de cada campo.
@@ -123,7 +134,10 @@ export function ProductForm({
 
   // El 409 de la API va bajo el campo UPC. Los demás errores, en una alerta arriba del formulario.
   const upcError =
-    errors.upcCode ?? (apiError?.status === 409 ? apiError.message : undefined);
+    errors.upcCode ??
+    (apiError?.status === 409 && apiError !== dismissedApiError
+      ? apiError.message
+      : undefined);
   const formError = apiError && apiError.status !== 409 ? apiError : null;
 
   const fieldProps = (name: FieldName, hint?: string) => ({
@@ -195,16 +209,23 @@ export function ProductForm({
 
       <div className="grid gap-5 md:grid-cols-2">
         <Field id={ids.upcCode} label="Código UPC" hint={upcHint} error={upcError}>
-          <input
-            {...fieldProps("upcCode", upcHint)}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={12}
-            value={values.upcCode}
-            onChange={(event) => setField("upcCode", event.target.value)}
-            className={`${inputClass} font-mono`}
-          />
+          <div className="flex gap-2">
+            <input
+              {...fieldProps("upcCode", upcHint)}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={12}
+              value={values.upcCode}
+              onChange={(event) => setField("upcCode", event.target.value)}
+              className={`${inputClass} min-w-0 flex-1 font-mono`}
+            />
+            {!product && (
+              <Button variant="secondary" onClick={fillGeneratedUpc} className="shrink-0">
+                Generar UPC
+              </Button>
+            )}
+          </div>
         </Field>
 
         <Field
