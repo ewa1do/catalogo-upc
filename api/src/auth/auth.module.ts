@@ -1,0 +1,39 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { UsersModule } from '../users/users.module';
+import { AuthService } from './auth.service';
+
+@Module({
+  imports: [
+    UsersModule,
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        // El secreto sale solo del .env de la API, nunca de la petición (decisión 1: X-Jwt-Secret se ignora).
+        // Con un secreto vacío cualquiera podría firmar tokens válidos: mejor que la API no arranque.
+        const secret = config.get<string>('JWT_SECRET');
+        if (!secret) {
+          throw new Error(
+            'Falta JWT_SECRET en el .env de la API: sin él no se pueden firmar ni verificar tokens',
+          );
+        }
+        return {
+          secret,
+          // HS256 fijo al firmar y al verificar: un token con otro algoritmo (como "none") se rechaza.
+          signOptions: {
+            algorithm: 'HS256',
+            // El tipo de @nestjs/jwt solo acepta strings como "8h"; el .env se lee como string cualquiera.
+            expiresIn: config.get<string>(
+              'JWT_EXPIRES_IN',
+              '8h',
+            ) as JwtSignOptions['expiresIn'],
+          },
+          verifyOptions: { algorithms: ['HS256'] },
+        };
+      },
+    }),
+  ],
+  providers: [AuthService],
+})
+export class AuthModule {}
