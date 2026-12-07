@@ -1,26 +1,40 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Tokens del sistema visual (SPEC 04, "Diseño visual"). Tema claro, sin degradados ni sombras decorativas. */
+@theme {
+  --color-brand: #12355b;
+  --color-action: #1d5fa8;
+  --color-action-hover: #174d88;
+  --color-canvas: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-ink: #1b2430;
+  --color-ink-muted: #566273;
+  --color-line: #d5dce4;
+  --color-danger: #b42318;
+  --color-success: #1e7a46;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Las variables las define next/font en layout.tsx. El respaldo cubre un build sin red. */
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+/* El fondo detrás del <dialog> modal. */
+dialog::backdrop {
+  background: rgb(27 36 48 / 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
 }
