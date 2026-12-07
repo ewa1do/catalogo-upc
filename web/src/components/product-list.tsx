@@ -1,15 +1,28 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import type { Product } from "@/lib/types";
-import { Badge, DateTime, UpcCode, buttonClass } from "./ui";
+import { useAuth } from "./auth-gate";
+import { DeleteProductDialog } from "./delete-product-dialog";
+import { Badge, Button, DateTime, UpcCode, buttonClass } from "./ui";
 
 // Tabla desde md y tarjetas en el móvil: en 360 px las seis columnas no caben sin scroll horizontal.
+// "Ver" siempre. "Eliminar" solo para admin: el rol sale de /auth/me.
 export function ProductList({ products }: { products: Product[] }) {
+  const isAdmin = useAuth().role === "admin";
+  const [toDelete, setToDelete] = useState<Product | null>(null);
+
+  const actions = (product: Product) => (
+    <RowActions product={product} isAdmin={isAdmin} onDelete={setToDelete} />
+  );
+
   return (
     <>
       <ul className="flex flex-col gap-3 md:hidden">
         {products.map((product) => (
           <li key={product.id}>
-            <ProductCard product={product} />
+            <ProductCard product={product} actions={actions(product)} />
           </li>
         ))}
       </ul>
@@ -51,18 +64,28 @@ export function ProductList({ products }: { products: Product[] }) {
                   <DateTime iso={product.updatedDate} />
                 </td>
                 <td className="px-2 py-1 text-right whitespace-nowrap">
-                  <RowActions product={product} />
+                  {actions(product)}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {toDelete && (
+        <DeleteProductDialog product={toDelete} onClose={() => setToDelete(null)} />
+      )}
     </>
   );
 }
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({
+  product,
+  actions,
+}: {
+  product: Product;
+  actions: React.ReactNode;
+}) {
   return (
     <article className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4">
       <h2 className="font-medium">
@@ -83,22 +106,40 @@ function ProductCard({ product }: { product: Product }) {
           <DateTime iso={product.updatedDate} />
         </dd>
       </dl>
-      <div className="-mx-2 flex flex-wrap">
-        <RowActions product={product} />
-      </div>
+      <div className="-mx-2 flex flex-wrap">{actions}</div>
     </article>
   );
 }
 
-function RowActions({ product }: { product: Product }) {
+// El nombre accesible lleva el UPC: "Eliminar 795106933306" se distingue de las demás filas.
+function RowActions({
+  product,
+  isAdmin,
+  onDelete,
+}: {
+  product: Product;
+  isAdmin: boolean;
+  onDelete: (product: Product) => void;
+}) {
   return (
-    <Link
-      href={`/products/${product.id}`}
-      className={buttonClass("text")}
-      aria-label={`Ver ${product.upcCode}`}
-    >
-      Ver
-    </Link>
+    <>
+      <Link
+        href={`/products/${product.id}`}
+        className={buttonClass("text")}
+        aria-label={`Ver ${product.upcCode}`}
+      >
+        Ver
+      </Link>
+      {isAdmin && (
+        <Button
+          variant="text-danger"
+          aria-label={`Eliminar ${product.upcCode}`}
+          onClick={() => onDelete(product)}
+        >
+          Eliminar
+        </Button>
+      )}
+    </>
   );
 }
 

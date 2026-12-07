@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { ProductList, ProductListSkeleton } from "@/components/product-list";
 import { Alert, Button, inputClass } from "@/components/ui";
 import { normalizeText } from "@/lib/format";
@@ -20,9 +21,41 @@ function filterProducts(products: Product[], search: string): Product[] {
   );
 }
 
+// Después de crear, editar o eliminar se llega con ?aviso=… (SPEC 04, "Aviso de confirmación").
+const NOTICES: Record<string, string> = {
+  creado: "Producto creado.",
+  editado: "Cambios guardados.",
+  eliminado: "Producto eliminado.",
+};
+
+// Muestra el aviso y limpia el parámetro de la URL: recargar la página no lo repite.
+function useNotice(): string | null {
+  const router = useRouter();
+  const aviso = useSearchParams().get("aviso");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // El texto se guarda en el estado porque el parámetro desaparece de la URL enseguida.
+  const incoming = (aviso && NOTICES[aviso]) || null;
+  if (incoming && incoming !== notice) {
+    setNotice(incoming);
+  }
+
+  useEffect(() => {
+    if (aviso) {
+      router.replace("/products", { scroll: false });
+    }
+  }, [aviso, router]);
+
+  // Next oculta el listado con Activity al navegar a otra pantalla: al volver, el aviso ya no se ve.
+  useLayoutEffect(() => () => setNotice(null), []);
+
+  return notice;
+}
+
 export default function ProductsPage() {
   const products = useProducts();
   const [search, setSearch] = useState("");
+  const notice = useNotice();
 
   const all = products.data ?? [];
   const visible = filterProducts(all, search);
@@ -41,6 +74,8 @@ export default function ProductsPage() {
               : `${all.length} productos`)}
         </p>
       </div>
+
+      {notice && <Alert tone="success">{notice}</Alert>}
 
       {products.isPending && <ProductListSkeleton />}
 

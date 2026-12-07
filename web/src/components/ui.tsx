@@ -28,7 +28,7 @@ export function Button({
   className = "",
   type = "button",
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+}: React.ComponentProps<"button"> & { variant?: ButtonVariant }) {
   return (
     <button
       type={type}

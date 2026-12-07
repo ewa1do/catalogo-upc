@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useAuth } from "@/components/auth-gate";
+import { DeleteProductDialog } from "@/components/delete-product-dialog";
 import {
   Alert,
   Badge,
@@ -18,6 +20,7 @@ export default function ProductDetailPage() {
   const user = useAuth();
   const product = useProduct(id);
   const isAdmin = user.role === "admin";
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -65,7 +68,17 @@ export default function ProductDetailPage() {
               <ButtonLink href={`/products/${product.data.id}/edit`} variant="secondary">
                 Editar
               </ButtonLink>
+              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                Eliminar
+              </Button>
             </div>
+          )}
+
+          {confirmDelete && (
+            <DeleteProductDialog
+              product={product.data}
+              onClose={() => setConfirmDelete(false)}
+            />
           )}
 
           <div className="grid gap-4 md:grid-cols-2">

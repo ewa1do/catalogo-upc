@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "./api";
 import type { Product } from "./types";
 
@@ -16,5 +16,18 @@ export function useProduct(id: string) {
   return useQuery<Product, ApiError>({
     queryKey: ["products", id],
     queryFn: () => apiFetch<Product>(`/products/${encodeURIComponent(id)}`),
+  });
+}
+
+export function useDeleteProduct() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, Product>({
+    mutationFn: (product) =>
+      apiFetch<void>(`/products/${product.id}`, { method: "DELETE" }),
+    // El detalle se quita de la caché sin volver a pedirlo (daría 404), y el listado se recarga antes de navegar.
+    onSuccess: (_data, product) => {
+      queryClient.removeQueries({ queryKey: ["products", String(product.id)] });
+      return queryClient.invalidateQueries({ queryKey: ["products"], exact: true });
+    },
   });
 }
