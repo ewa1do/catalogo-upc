@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { hash } from 'bcryptjs';
 import { DataSource, EntityManager } from 'typeorm';
+import { UserRole } from '../users/user-role.enum';
 import { EXPECTED_HEADER, parseCsv } from './parse-csv';
 import {
   REJECTION_REASONS,
@@ -20,14 +23,18 @@ export interface ImportSummary {
   staging: { inserted: number; existing: number };
   catalog: { categories: number; subcategories: number };
   products: { inserted: number; existing: number; totalInDb: number };
+  users: { email: string; role: UserRole }[];
 }
 
 @Injectable()
 export class ImportService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly config: ConfigService,
+  ) {}
 
   /**
-   * Carga el CSV en una sola transacción: staging, catálogo y productos. Es idempotente: una recarga
+   * Carga el CSV en una sola transacción: staging, catálogo, productos y usuarios semilla. Es idempotente: una recarga
    * no duplica nada ni pisa productos editados, y recrea los que se hayan borrado.
    * Si el archivo no existe o la cabecera no es la esperada, aborta sin escribir nada.
    */
@@ -104,6 +111,9 @@ export class ImportService {
         `SELECT count(*) AS count FROM products`,
       );
 
+      // 4. Usuarios semilla, en la misma transacción.
+      const users = await this.seedUsers(manager);
+
       return {
         filePath,
         sha256,
@@ -124,8 +134,41 @@ export class ImportService {
           existing: products.length - productsInserted,
           totalInDb: Number(count),
         },
+        users,
       };
     });
+  }
+
+  /**
+   * Crea o actualiza los usuarios admin y manager con las credenciales del .env. El upsert también
+   * resetea el hash y el rol, así las credenciales del README siempre funcionan después de un seed.
+   */
+  async seedUsers(
+    manager: EntityManager,
+  ): Promise<{ email: string; role: UserRole }[]> {
+    const users = [
+      {
+        email: this.config.getOrThrow<string>('SEED_ADMIN_EMAIL'),
+        password: this.config.getOrThrow<string>('SEED_ADMIN_PASSWORD'),
+        role: UserRole.Admin,
+      },
+      {
+        email: this.config.getOrThrow<string>('SEED_MANAGER_EMAIL'),
+        password: this.config.getOrThrow<string>('SEED_MANAGER_PASSWORD'),
+        role: UserRole.Manager,
+      },
+    ];
+
+    for (const user of users) {
+      const passwordHash = await hash(user.password, 10);
+      await manager.query(
+        `INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO UPDATE
+           SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role`,
+        [user.email, passwordHash, user.role],
+      );
+    }
+    return users.map(({ email, role }) => ({ email, role }));
   }
 
   /** Inserta una fila de staging. Devuelve false si ya estaba registrada (mismo archivo y línea). */
