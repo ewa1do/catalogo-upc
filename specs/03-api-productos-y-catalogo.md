@@ -37,12 +37,12 @@ del PDF que no se implementan, como el `token` en el body y el `GET /products/:i
 
 **Fuera (para specs futuras):**
 
-- Todo el Front: listado, detalle, formularios, confirmación de borrado y selects dependientes (SPEC 04 y 05).
+- Todo el Front: listado, detalle, formularios, confirmación de borrado y selects dependientes (SPEC 04).
 - Paginación, búsqueda y ordenamiento configurable del listado.
 - Validación del dígito verificador UPC-A como regla de rechazo.
 - CRUD de categorías y subcategorías (fuera del alcance del PDF).
 - Borrado lógico, historial de cambios y bloqueo optimista (`version`) en la edición.
-- `/health` (SPEC 06).
+- `/health` (SPEC 05).
 - Pruebas e2e contra la BD real.
 - Límite de tasa fuera del login.
 
@@ -355,16 +355,16 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa. Un com
 | El filtro global cambia el cuerpo de los errores de la SPEC 02 y rompe su e2e | El formato conserva `statusCode`, `error` y `message`, y solo agrega `requestId`. El paso 2 corre el e2e de la SPEC 02 |
 | `@Transform` recibe un número o `null` en lugar de un `string` y lanza un error | La normalización solo actúa sobre `string`. Cualquier otro tipo pasa tal cual y lo rechaza `@IsString` con un 400 |
 | El `QueryFailedError` del `23505` cambia de forma entre versiones de TypeORM o `pg` | Se lee `driverError.code` y el nombre de la restricción en una sola función del servicio, con su prueba unitaria |
-| El e2e con dobles no detecta un error en el SQL real | Las pruebas manuales con `curl` de cada paso corren contra la BD. Las e2e contra la BD quedan para la SPEC 06 si hay tiempo |
+| El e2e con dobles no detecta un error en el SQL real | Las pruebas manuales con `curl` de cada paso corren contra la BD. Las e2e contra la BD quedan para la SPEC 05 si hay tiempo |
 
 ## Lo que **no** está en esta spec
 
-- Todo el Front: listado, detalle, formularios, borrado y selects dependientes (SPEC 04 y 05).
+- Todo el Front: listado, detalle, formularios, borrado y selects dependientes (SPEC 04).
 - Paginación, búsqueda y ordenamiento configurable.
 - Validación del dígito verificador UPC-A.
 - CRUD de categorías y subcategorías.
 - Borrado lógico, historial y bloqueo optimista.
-- `/health` (SPEC 06).
+- `/health` (SPEC 05).
 - Pruebas e2e contra la BD real.
 
 Cada una de esas cosas tiene su propia spec en la hoja de ruta de la SPEC 00, o queda fuera del alcance del PDF.

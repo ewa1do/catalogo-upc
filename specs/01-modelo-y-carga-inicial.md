@@ -32,7 +32,7 @@ comando, cuándo corren las migraciones, qué reglas exactas aplica la validaci�
 - Nombres legibles de categorías y subcategorías: el CSV no los trae y quedan en `NULL`.
 - Un endpoint de carga: la carga es un comando (SPEC 00, decisión 13).
 - Validación del dígito verificador como regla de rechazo: solo genera advertencia.
-- Pruebas e2e contra la base de datos real (SPEC 06, si hay tiempo).
+- Pruebas e2e contra la base de datos real (SPEC 05, si hay tiempo).
 
 ## Modelo de datos
 
@@ -313,8 +313,8 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa.
 
 - Login, JWT, guards y roles (SPEC 02).
 - Endpoints de productos, categorías y subcategorías (SPEC 03).
-- Front (SPEC 04 y 05).
-- `/health` y pruebas e2e (SPEC 06).
+- Front (SPEC 04).
+- `/health` y pruebas e2e (SPEC 05).
 - Nombres de categorías y subcategorías, y su CRUD.
 - Un endpoint de carga.
 

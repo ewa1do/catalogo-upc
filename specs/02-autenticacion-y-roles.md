@@ -42,7 +42,7 @@ y la igualación de tiempos entre "usuario inexistente" y "clave incorrecta".
 - Login, logout, sesión en `localStorage` y ocultar acciones en el Front (SPEC 04).
 - Refresh tokens, revocación de tokens y logout del lado del servidor. El logout es borrar el token en el Front.
 - Registro de usuarios, cambio y recuperación de contraseña, y administración de usuarios.
-- El `/health` público (SPEC 06).
+- El `/health` público (SPEC 05).
 - Límite de tasa en endpoints distintos del login.
 
 ## Modelo de datos
@@ -246,7 +246,7 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa. Un com
 - **Sí:** `username` con `trim` y en minúsculas. Un espacio o una mayúscula al escribir el email no deben dar
   "Usuario o contraseña incorrectos".
 - **Sí:** se borra el `GET /` del andamiaje. Con los guards globales respondería 401 y es código de plantilla. La
-  SPEC 06 agrega `/health` como endpoint público.
+  SPEC 05 agrega `/health` como endpoint público.
 - **Sí:** la API no arranca sin `JWT_SECRET`. Un secreto vacío firmaría tokens que cualquiera puede falsificar.
 - **Sí:** `JWT_SECRET` sigue versionado en el `.env`, porque el PDF pide levantar sin configurar nada. El README
   aclara que en producción el secreto se inyecta como variable de entorno y no se versiona.
@@ -269,7 +269,7 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa. Un com
 - Todo el Front: login, logout, sesión y ocultar acciones (SPEC 04).
 - Refresh tokens, revocación y logout del lado del servidor.
 - Registro, cambio o recuperación de contraseña, y administración de usuarios.
-- `/health` (SPEC 06).
+- `/health` (SPEC 05).
 - Límite de tasa fuera del login.
 
 Cada una de esas cosas tiene su propia spec en la hoja de ruta de la SPEC 00, o queda fuera del alcance del PDF.
