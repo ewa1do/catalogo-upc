@@ -12,6 +12,7 @@ import { AuthModule } from '../src/auth/auth.module';
 import { CatalogController } from '../src/catalog/catalog.controller';
 import { CatalogService } from '../src/catalog/catalog.service';
 import { UNEXPECTED_ERROR } from '../src/common/filters/all-exceptions.filter';
+import { ListProductsQueryDto } from '../src/products/dto/list-products-query.dto';
 import { ProductInputDto } from '../src/products/dto/product-input.dto';
 import { ProductResponse } from '../src/products/product-response';
 import { ProductsController } from '../src/products/products.controller';
@@ -44,8 +45,14 @@ function notFound(id: number): never {
   throw new NotFoundException(`No existe un producto con el id ${id}`);
 }
 
+// La última query que recibió findAll, para ver qué llega al servicio después del ValidationPipe.
+let lastQuery: ListProductsQueryDto | undefined;
+
 const fakeProductsService = {
-  findAll: () => Promise.resolve({ items: [PRODUCT], total: 1 }),
+  findAll: (query: ListProductsQueryDto) => {
+    lastQuery = query;
+    return Promise.resolve({ items: [PRODUCT], total: 1 });
+  },
   findOne: (id: number) => {
     if (id === FAILING_ID) {
       return Promise.reject(new Error(DB_ERROR));
@@ -178,6 +185,65 @@ describe('Productos y categorías (e2e)', () => {
     req.set('Authorization', `Bearer ${adminToken}`);
   const asManager = (req: request.Test) =>
     req.set('Authorization', `Bearer ${managerToken}`);
+
+  // Orden, búsqueda y paginación (SPEC 06). El body sigue siendo el arreglo, y el total va en X-Total-Count.
+  describe('GET /products con query', () => {
+    it('sin parámetros: 200 con el arreglo y X-Total-Count', async () => {
+      const res = await asManager(request(server()).get('/products')).expect(
+        200,
+      );
+
+      expect(res.body).toEqual([PRODUCT]);
+      expect(res.headers['x-total-count']).toBe('1');
+    });
+
+    it('la query llega al servicio con limit y page numéricos', async () => {
+      await asManager(
+        request(server()).get(
+          '/products?limit=20&page=2&sort=description_asc&q=%20agua%20',
+        ),
+      ).expect(200);
+
+      expect(lastQuery).toEqual({
+        limit: 20,
+        page: 2,
+        sort: 'description_asc',
+        q: 'agua',
+      });
+    });
+
+    it.each([
+      ['limit=37', 'limit debe ser 10, 20, 50 o 100. Para ver todos, omítelo'],
+      [
+        'sort=price',
+        'sort debe ser uno de: updated_desc, updated_asc, description_asc, description_desc',
+      ],
+      ['page=0', 'page debe ser un entero mayor o igual a 1'],
+      ['foo=1', 'El campo foo no está permitido'],
+    ])('?%s: 400 con el mensaje y requestId', async (query, message) => {
+      const res = await asManager(
+        request(server()).get(`/products?${query}`),
+      ).expect(400);
+
+      expectErrorFormat(res, 400);
+      expect(body(res).message).toEqual([message]);
+    });
+
+    it('CORS expone X-Total-Count al Front', async () => {
+      const res = await asManager(
+        request(server())
+          .get('/products')
+          .set('Origin', 'http://localhost:3001'),
+      ).expect(200);
+
+      expect(res.headers['access-control-allow-origin']).toBe(
+        'http://localhost:3001',
+      );
+      expect(res.headers['access-control-expose-headers']).toBe(
+        'X-Total-Count',
+      );
+    });
+  });
 
   describe('sin token', () => {
     it.each(['/products', '/products/1', '/categories'])(
