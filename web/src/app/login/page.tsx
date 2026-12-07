@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Alert, Button, Field, inputClass } from "@/components/ui";
@@ -10,6 +10,7 @@ import type { Session } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -29,6 +30,8 @@ export default function LoginPage() {
       }),
     onSuccess: (session) => {
       saveSession(session);
+      // Sin la caché anterior: ['me'] se vuelve a pedir con el token nuevo.
+      queryClient.clear();
       router.replace("/products");
     },
   });
