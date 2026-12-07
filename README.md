@@ -72,8 +72,8 @@ Otros comandos (en `api/`):
 | `npm run migration:run` | Aplica las migraciones pendientes (la API y el seed ya lo hacen solos al arrancar) |
 | `npm run migration:revert` | Deshace la última migración |
 | `npm run migration:generate -- src/database/migrations/<Nombre>` | Genera una migración a partir de las entidades |
-| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real) y `AuthService` |
-| `npm run test:e2e` | Pruebas e2e de login, guards y roles. No necesitan la base de datos |
+| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real), `AuthService` y `ProductsService` |
+| `npm run test:e2e` | Pruebas e2e de login, guards, roles, productos, categorías y formato de errores. No necesitan la base de datos |
 | `CSV_PATH=<ruta> npm run seed` | Carga otro archivo con la misma cabecera |
 
 ## Credenciales de prueba
@@ -121,6 +121,81 @@ curl localhost:3000/auth/me -H "Authorization: Bearer $TOKEN"
 
 El límite es de **5 intentos de login por minuto por IP** y cuenta también los logins correctos. Si lo alcanzas
 probando a mano, espera un minuto o reinicia la API: el contador vive en memoria.
+
+## API de productos y categorías
+
+Todas las rutas exigen `Authorization: Bearer <token>` (ver [Autenticación](#autenticación)), salvo el `405` de
+`GET /products/:id/delete`.
+
+| Método | Ruta | Rol | Respuestas |
+|---|---|---|---|
+| GET | `/products` | admin, manager | 200 |
+| GET | `/products/:id` | admin, manager | 200, 400, 404 |
+| POST | `/products` | admin | 201, 400, 409 |
+| PUT | `/products/:id` | admin | 200, 400, 404, 409 |
+| DELETE | `/products/:id` | admin | 204 sin cuerpo, 400, 404 |
+| GET | `/products/:id/delete` | público | 405 con `Allow: DELETE` (no borra nada) |
+| GET | `/categories` | admin, manager | 200 |
+| GET | `/categories/:categoryCode/subcategories` | admin, manager | 200, 404 |
+
+`POST /products` y `PUT /products/:id` reciben el mismo body. `upcCode` (12 dígitos), `categoryCode` y
+`subCategoryCode` son obligatorios, y `upcDescription` es opcional (hasta 500 caracteres):
+
+```json
+{
+  "upcCode": "795106933306",
+  "upcDescription": "Bebida Energizante Sin Azúcar 473ml Pack 6",
+  "categoryCode": "BEB",
+  "subCategoryCode": "BEB-ENE"
+}
+```
+
+La API quita los espacios de los extremos y pasa los códigos a mayúsculas (`" beb "` es `BEB`). Valida que la
+categoría exista, que la subcategoría exista y que pertenezca a esa categoría. Las fechas y el usuario de la
+auditoría (`dateAdded`, `addedBy`, `updatedDate` y `modifiedBy`) los pone la API a partir del token. Las fechas van
+en UTC, sin milisegundos.
+
+```bash
+# Crear (admin): 201 con el producto, 409 si el UPC ya existe
+curl -X POST localhost:3000/products \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"upcCode":"012345678905","upcDescription":"Producto de prueba","categoryCode":"BEB","subCategoryCode":"BEB-ENE"}'
+
+# Listar (admin o manager)
+curl localhost:3000/products -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{
+  "id": 111,
+  "upcCode": "012345678905",
+  "upcDescription": "Producto de prueba",
+  "categoryCode": "BEB",
+  "subCategoryCode": "BEB-ENE",
+  "dateAdded": "2026-12-07T20:15:03Z",
+  "updatedDate": "2026-12-07T20:15:03Z",
+  "addedBy": "admin@prueba.local",
+  "modifiedBy": "admin@prueba.local"
+}
+```
+
+### Formato de los errores
+
+Todo error de la API, en cualquier endpoint, tiene el mismo cuerpo:
+
+```json
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "Ya existe un producto con el UPC 795106933306",
+  "requestId": "3f2b8c1e-6a0d-4e3b-9f5a-2c7d1e8b4a90"
+}
+```
+
+`message` es una lista cuando falla la validación del body. Toda respuesta, también las exitosas, lleva el header
+`X-Request-Id` con el mismo `requestId`. Ante un error inesperado (500), el cliente solo recibe
+`Ocurrió un error inesperado. Si persiste, reporta este requestId a soporte.`, y el detalle (mensaje y stack) queda
+en el log de la API con ese `requestId`.
 
 ## Supuestos y decisiones
 
@@ -177,8 +252,8 @@ Cada punto se aparta del PDF a propósito. El detalle está en [`specs/02-autent
   contrato del PDF falla. **Alternativa:** aceptar el `GET`, con el problema descrito.
 - **El token va en `Authorization: Bearer`, no en el body.** El PDF pone el token en el body para crear, editar y
   eliminar. Un solo mecanismo para todas las peticiones es más simple y no mezcla autenticación con datos.
-  **Riesgo:** un cliente que mande `token` en el body recibe 401 (y 400 por el campo extra). **Alternativa:**
-  leer los dos lugares, con dos caminos que mantener.
+  **Riesgo:** un cliente que mande `token` en el body sin el header recibe 401, y con el header recibe un
+  400 que explica dónde va el token. **Alternativa:** leer los dos lugares, con dos caminos que mantener.
 - **CORS solo para `CORS_ORIGIN`** (por defecto `http://localhost:3001`, el Front). **Riesgo:** abrir el Front
   desde otro puerto u origen requiere cambiar la variable. **Alternativa:** CORS abierto, que expone la API a
   cualquier sitio.
@@ -191,6 +266,42 @@ Cada punto se aparta del PDF a propósito. El detalle está en [`specs/02-autent
   **Alternativa:** sin límite, con la fuerza bruta abierta.
 - **Campos extra en el body responden 400.** `{"username": …, "password": …, "role": "admin"}` no se acepta en
   silencio: el cliente sabe que la API no usó ese campo.
+
+### API de productos (HU-02, HU-04)
+
+Cada punto se aparta del PDF a propósito. El detalle está en [`specs/03-api-productos-y-catalogo.md`](specs/03-api-productos-y-catalogo.md).
+
+- **Eliminar con `DELETE /products/:id`, no con `GET /products/:id/delete`.** Un `GET` no debe tener efectos: el
+  prefetch de los enlaces de Next, un crawler o un `<img src>` en otra página borrarían productos (CSRF).
+  `GET /products/:id/delete` responde `405` con `Allow: DELETE` y un mensaje que remite aquí, sin leer el id ni
+  tocar la base de datos. **Riesgo:** una prueba literal del contrato del PDF falla. **Alternativa:** aceptar el
+  `GET`, con el problema descrito.
+- **La auditoría la asigna la API.** El PDF manda `dateAdded`, `addedBy`, `updatedDate` y `modifiedBy` en el
+  body. Si los manda el cliente, cualquiera puede firmar un cambio con el nombre de otro o con otra fecha. La API
+  usa la hora del servidor y el email del token, y si alguno llega en el body responde `400` con un mensaje que lo
+  explica. **Riesgo:** un cliente que siga el PDF al pie de la letra recibe 400. **Alternativa:** aceptarlos y
+  descartarlos en silencio, y el cliente creería que la API guardó lo que mandó.
+- **El token va en `Authorization: Bearer`, no en el body** (ver [Autenticación y roles](#autenticación-y-roles-hu-03-hu-04)).
+  Si llega `token` en el body, el `400` dice dónde va. **Riesgo y alternativa:** los del punto citado.
+- **Errores 5xx genéricos con `requestId`, sin el mensaje técnico.** El cliente recibe un mensaje fijo y el
+  `requestId`. El mensaje original, el stack y la ruta quedan en el log de la API con el mismo `requestId`, y así
+  soporte encuentra el error. La respuesta no filtra SQL, rutas de archivos ni versiones. **Riesgo:** quien
+  depura desde el Front no ve la causa sin mirar el log. **Alternativa:** devolver el mensaje técnico, que da
+  información a un atacante.
+- **Editar con `PUT` y el body completo**, el mismo que el de crear. El PDF exige los tres códigos al crear y al
+  editar, y el formulario manda todo. **Riesgo:** un cliente que quiera cambiar un solo campo tiene que mandar
+  todos. **Alternativa:** `PATCH` parcial, que obliga a validar la subcategoría contra la categoría guardada.
+- **El listado devuelve todos los productos, sin paginar**, ordenados por `id`. El PDF pide "todos" y son unos 110.
+  **Riesgo:** con miles de productos la respuesta crece y el Front tarda. **Alternativa:** paginación con
+  `?page=&limit=` y búsqueda, cuando el catálogo lo pida.
+- **El UPC se valida como 12 dígitos, sin el dígito verificador UPC-A.** Es lo mismo que hace la carga, que deja
+  entrar con advertencia la fila con el dígito verificador inválido. Así ese producto se puede editar sin cambiarle
+  el UPC. **Riesgo:** se puede registrar un UPC que no existe en el mundo real. **Alternativa:** rechazar el dígito
+  verificador inválido, y corregir antes ese producto del CSV.
+- **Al crear, `updatedDate` y `modifiedBy` son iguales a `dateAdded` y `addedBy`.** Así todos los productos tienen
+  la misma forma que los del CSV, y la columna "fecha de modificación" del listado nunca queda vacía.
+  **Riesgo:** no se distingue un producto recién creado de uno editado en el mismo segundo. **Alternativa:** `null`
+  hasta la primera edición.
 
 ## Uso de IA
 
