@@ -41,5 +41,7 @@
 | Sobre `{ items, total }` para el listado paginado (lo elegí yo en la SPEC 06) | **Descartado** a partir de una advertencia de la IA: el total va en el header `X-Total-Count` | El sobre cambiaba la respuesta de `GET /products` que pide el PDF |
 | Render para la API (lo propuse yo en la SPEC 07) | **Modificado** por mí: Railway | Ya despliego ahí mis servicios Nest, y Railway no duerme la API sin tráfico, así que no hay arranque en frío |
 | Las recomendaciones de la SPEC 07 (PostgreSQL de Railway por la red privada, Dockerfile vía `railway.json`, `trust proxy` solo con `TRUST_PROXY=1`, `JWT_SECRET` de producción fuera del repo, carga manual, Vercel conectado a GitHub, CORS con un solo origen) | **Aceptado** | Detrás del proxy, el límite de login se volvía global, y el `.env` versionado tiene un secreto público. Ver `prompts/16-spec-07-despliegue-railway-y-vercel.md` |
+| Cargar la BD de producción desde mi máquina contra su URL pública (plan de la SPEC 07) | **Modificado**: la carga corre dentro del contenedor de la API con `railway ssh` | Crear el proxy público de la BD fue bloqueado por el sistema de permisos de la IA. Por SSH, la BD no queda expuesta a internet. Ver `prompts/17-spec-07-implementacion.md` |
+| `TRUST_PROXY=1`, un salto de proxy (plan de la SPEC 07) | **Modificado** al probar en producción: `TRUST_PROXY` es la cantidad de saltos, y Railway usa `2` | Con `1`, el límite de login no se activaba nunca en Railway |
 
 <!-- Completar esta tabla a medida que avanza la implementación. -->

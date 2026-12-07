@@ -66,6 +66,75 @@ cd web && npm install && npm run dev
 Si antes levantaste todo con Docker, apágalo con `docker compose --profile app down`: los contenedores `api` y
 `web` ocupan los puertos 3000 y 3001.
 
+## Demo en producción
+
+Un extra: la evaluación sigue siendo local, con `docker compose --profile app up -d --build`.
+
+| Qué | URL |
+|---|---|
+| Front (Vercel) | https://web-henna-one-60.vercel.app |
+| API (Railway) | https://api-production-d6d2d308.up.railway.app ([`/health`](https://api-production-d6d2d308.up.railway.app/health)) |
+
+Se entra con las mismas [credenciales de prueba](#credenciales-de-prueba) que en local.
+
+- **Cualquiera con el repositorio puede modificar los datos**, porque las credenciales son públicas. Si alguien
+  borra productos, repetir la carga (ver "Despliegue") los restaura. Las ediciones no se revierten.
+- El límite de 5 intentos de login por minuto es por IP también en producción (`TRUST_PROXY=2`).
+- El `JWT_SECRET` de producción no es el del `.env` versionado: un token firmado con ese secreto recibe `401`.
+
+## Despliegue
+
+La API y su PostgreSQL corren en un proyecto de Railway, y el Front en un proyecto de Vercel. Las dos plataformas
+despliegan solas con cada push a `main`. El detalle está en
+[`specs/07-despliegue-railway-y-vercel.md`](specs/07-despliegue-railway-y-vercel.md).
+
+**1. Railway (API y PostgreSQL)**
+
+1. Crear un proyecto y agregarle PostgreSQL (`railway init` y `railway add --database postgres`).
+2. Crear el servicio `api` conectado a este repositorio, rama `main`, con Root Directory `/api`. Railway construye
+   con `api/Dockerfile`. `api/railway.json` tiene la configuración del servicio (Dockerfile, healthcheck en
+   `/health`, reinicio ante fallas): como no sigue al Root Directory, hay que fijar su ruta (`/api/railway.json`)
+   en el panel, o poner esos mismos valores en el servicio.
+3. Variables del servicio `api`:
+
+   | Variable | Valor |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (referencia: red privada, sin copiar la URL) |
+   | `JWT_SECRET` | `openssl rand -base64 48`, sin escribirlo en ningún archivo |
+   | `JWT_EXPIRES_IN` | `8h` |
+   | `CORS_ORIGIN` | La URL del Front en Vercel, sin `/` al final |
+   | `TRUST_PROXY` | `2` (saltos de proxy en los que se confía) |
+   | `PORT` | `3000` |
+
+4. Generar el dominio público del servicio `api` con el puerto `3000`. Al arrancar, la API aplica la migración
+   sola. `curl https://<api>/health` debe responder `200` con `database: up`.
+
+**2. Vercel (Front)**
+
+1. Importar el repositorio con framework Next.js y Root Directory `web`.
+2. Definir `NEXT_PUBLIC_API_URL` = la URL de la API, en Production, y desplegar. La URL queda fija en el bundle al
+   construir: si cambia, hay que redesplegar el Front.
+3. Si la URL de producción del Front no es la de `CORS_ORIGIN`, corregir la variable en Railway.
+
+**3. Carga inicial (y para restaurar los productos)**
+
+La carga se corre a mano, no al arrancar la API. Lee `data/productos.csv` y las credenciales semilla del `.env`
+versionado, y no duplica nada: repetirla restaura los productos borrados.
+
+La base de datos no tiene acceso público: la carga corre dentro del contenedor de la API, por la red privada de
+Railway, con `railway ssh` (requiere una llave registrada con `railway ssh keys add`). Desde la raíz del repo:
+
+```bash
+# 1. Copiar el CSV al contenedor
+railway ssh --service api -- sh -c 'cat > /tmp/productos.csv' < data/productos.csv
+
+# 2. Correr la carga con las credenciales semilla del .env versionado
+railway ssh --service api -- sh -c "cd /app && env $(grep -E '^SEED_' .env | tr '\n' ' ') \
+  CSV_PATH=/tmp/productos.csv node dist/import/seed.js"
+```
+
+El resumen debe mostrar las mismas cifras que la carga local: 110 productos y los dos usuarios.
+
 ## Carga inicial
 
 Con la base de datos levantada (`docker compose up -d`):
@@ -420,7 +489,7 @@ Cada punto se aparta del PDF a propósito. El detalle está en [`specs/02-autent
   usuarios en la app, así que el caso no se da. **Alternativa:** buscar al usuario en cada petición.
 - **Límite de 5 intentos de login por minuto por IP**, solo en `POST /auth/login`. Frena la fuerza bruta contra las
   contraseñas. **Riesgo:** quien pruebe el login a mano puede ver un 429, y detrás de un proxy todos los clientes
-  comparten IP y se bloquean entre sí (`trust proxy` lo resolvería; la prueba corre en local).
+  comparten IP y se bloquean entre sí. En la demo en línea lo resuelve `TRUST_PROXY` (SPEC 07).
   **Alternativa:** sin límite, con la fuerza bruta abierta.
 - **Campos extra en el body responden 400.** `{"username": …, "password": …, "role": "admin"}` no se acepta en
   silencio: el cliente sabe que la API no usó ese campo.
@@ -566,6 +635,47 @@ El detalle está en [`specs/05-salud-pruebas-y-docker.md`](specs/05-salud-prueba
   healthcheck. La API se construye en dos etapas (solo dependencias de producción en la imagen final). El Front usa
   `next build` y `next start` con todas sus dependencias, sin tocar `next.config.ts`. **Riesgo:** la imagen del
   Front pesa más de lo necesario. **Alternativa:** `output: 'standalone'`, que obliga a cambiar la configuración.
+
+### Despliegue en producción (SPEC 07)
+
+El detalle está en [`specs/07-despliegue-railway-y-vercel.md`](specs/07-despliegue-railway-y-vercel.md). La demo en
+línea es un extra: el PDF evalúa el proyecto en la máquina del evaluador.
+
+- **`trust proxy` solo con `TRUST_PROXY`, y en Railway con 2 saltos.** Detrás del proxy, sin esa opción Express
+  no ve la IP del cliente, y el límite de 5 logins por minuto deja de ser por persona. `TRUST_PROXY` es la
+  cantidad de saltos de proxy en los que se confía. La spec planeaba `1`, pero en producción el sexto login seguido
+  desde la misma máquina daba `200`: el borde de Railway agrega su propia IP al final de `X-Forwarded-For`, y esa
+  IP cambia entre conexiones. Con `2`, Express toma la dirección anterior, la del cliente que vio Railway.
+  **Riesgo:** si Railway cambia su cadena de proxies, el límite vuelve a fallar. Se comprueba con 6 logins
+  seguidos, que deben dar `429`. **Alternativa:** activarlo siempre, que en local deja saltar el límite falseando
+  `X-Forwarded-For`, o contar por el header `X-Real-IP` de Railway, que ata el código a una plataforma.
+- **Un `JWT_SECRET` de producción distinto y fuera del repositorio.** El `.env` versionado sigue sirviendo para
+  levantar en local, como pide el PDF. **Riesgo:** ninguno para la evaluación. **Alternativa:** reusar el secreto
+  público, con el que cualquiera firmaría un token de admin.
+- **PostgreSQL de Railway en el mismo proyecto, por la red privada** (`${{Postgres.DATABASE_URL}}`). Sin SSL ni
+  latencia entre proveedores, y sin copiar la URL a mano. Railway usa PostgreSQL 18, y el compose local usa el 16.
+  **Riesgo:** una diferencia de versión. La migración solo usa tipos y restricciones estándar. **Alternativa:**
+  Neon o Supabase, que exigen SSL y obligan a tocar la conexión de TypeORM.
+- **El Dockerfile de la SPEC 05, no Railpack.** La misma imagen que en local, con Node 22 fijo y sin el `.env` de
+  la raíz adentro: si falta una variable, la API no arranca con un valor de desarrollo. Los valores de
+  `api/railway.json` se fijaron en el servicio, porque la CLI de Railway no permite fijar la ruta del archivo.
+  **Riesgo:** si alguien cambia `api/railway.json`, el servicio no lo toma hasta fijar la ruta en el panel.
+  **Alternativa:** Railpack, que elige la versión de Node solo.
+- **La carga corre dentro del contenedor de la API con `railway ssh`, no desde la máquina contra la URL pública
+  de la BD** como planeaba la spec. Así PostgreSQL no queda expuesto a internet: no hace falta un proxy TCP
+  público. **Riesgo:** repetirla exige una llave SSH registrada en Railway y copiar el CSV al contenedor, porque la
+  imagen solo trae `api/`. **Alternativa:** el proxy TCP público de Railway, que deja la BD accesible desde
+  internet, protegida solo por la contraseña.
+- **Las credenciales semilla del README también en producción.** El evaluador entra sin pedir nada. **Riesgo:**
+  cualquiera puede borrar o editar productos. Repetir la carga restaura los borrados. **Alternativa:** un admin
+  privado, con el que la demo no mostraría el CRUD.
+- **`CORS_ORIGIN` con un solo origen, el dominio de producción de Vercel**, sin cambiar el código de CORS. El
+  proyecto de Vercel se llama `web`, no `catalogo-upc` como decía la spec, y su URL pública es
+  `web-henna-one-60.vercel.app`. Los alias `*-ewa1dos-projects.vercel.app` piden iniciar sesión en Vercel.
+  **Riesgo:** los previews de Vercel no pueden llamar a la API. **Alternativa:** varios orígenes separados por
+  comas, que amplían la superficie.
+- **Railway en vez de Render**, la idea inicial: el plan gratis de Render duerme la API a los 15 minutos, y el
+  primer request tarda unos 50 s. Railway no duerme el servicio.
 
 ## Uso de IA
 
