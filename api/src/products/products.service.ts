@@ -78,6 +78,14 @@ export class ProductsService {
     return toProductResponse(await this.save(product));
   }
 
+  // Borrado físico (el PDF no pide borrado lógico). Si no afectó filas, el producto no existía.
+  async remove(id: number): Promise<void> {
+    const { affected } = await this.products.delete({ id });
+    if (!affected) {
+      throw new NotFoundException(`No existe un producto con el id ${id}`);
+    }
+  }
+
   // Con la subcategoría cargada, que es de donde sale categoryCode.
   private async findEntity(id: number): Promise<Product> {
     const product = await this.products.findOne({
