@@ -1,6 +1,6 @@
 # SPEC 03 — API de productos y catálogo, con filtro global de errores
 
-> **Estado:** APROBADO
+> **Estado:** Implementado
 > **Depende de:** SPEC 00, SPEC 01, SPEC 02
 > **Fecha:** 2026-12-07
 > **Objetivo:** Exponer en la API el CRUD de productos y la consulta de categorías y subcategorías, protegidos por rol, con un filtro global que responde todo error con un `requestId` (HU-02 en la API y HU-04 #4).
@@ -247,51 +247,51 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa. Un com
 
 ## Criterios de aceptación
 
-- [ ] Con un token de manager, `GET /products` responde 200 con tantos productos como el resumen de `npm run seed`,
+- [x] Con un token de manager, `GET /products` responde 200 con tantos productos como el resumen de `npm run seed`,
       ordenados por `id`.
-- [ ] Cada producto del listado tiene exactamente las claves `id`, `upcCode`, `upcDescription`, `categoryCode`,
+- [x] Cada producto del listado tiene exactamente las claves `id`, `upcCode`, `upcDescription`, `categoryCode`,
       `subCategoryCode`, `dateAdded`, `updatedDate`, `addedBy` y `modifiedBy`.
-- [ ] Las fechas cumplen `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$` (sin milisegundos).
-- [ ] El producto con UPC `010433218194` (fila 102 del CSV) conserva el cero a la izquierda en la respuesta.
-- [ ] `GET /products/999999` responde 404 con `No existe un producto con el id 999999`.
-- [ ] `GET /products/abc` y `GET /products/0` responden 400 con `El id debe ser un número entero positivo`.
-- [ ] Un `POST /products` de admin con un UPC nuevo, `"categoryCode":" beb "` y `"subCategoryCode":"beb-ene"`
+- [x] Las fechas cumplen `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$` (sin milisegundos).
+- [x] El producto con UPC `010433218194` (fila 102 del CSV) conserva el cero a la izquierda en la respuesta.
+- [x] `GET /products/999999` responde 404 con `No existe un producto con el id 999999`.
+- [x] `GET /products/abc` y `GET /products/0` responden 400 con `El id debe ser un número entero positivo`.
+- [x] Un `POST /products` de admin con un UPC nuevo, `"categoryCode":" beb "` y `"subCategoryCode":"beb-ene"`
       responde 201 con `categoryCode: "BEB"`, `subCategoryCode: "BEB-ENE"`, `addedBy` y `modifiedBy` iguales a
       `admin@prueba.local`, y `updatedDate` igual a `dateAdded`.
-- [ ] Repetir ese `POST` responde 409 con `Ya existe un producto con el UPC …`.
-- [ ] Un `POST` sin `upcCode`, sin `categoryCode` o sin `subCategoryCode` responde 400 con el mensaje que nombra el
+- [x] Repetir ese `POST` responde 409 con `Ya existe un producto con el UPC …`.
+- [x] Un `POST` sin `upcCode`, sin `categoryCode` o sin `subCategoryCode` responde 400 con el mensaje que nombra el
       campo.
-- [ ] Un `POST` con `"upcCode":"12345"` responde 400 con `upcCode debe tener exactamente 12 dígitos`.
-- [ ] Un `POST` con `categoryCode: "BEB"` y `subCategoryCode: "LAC-LEC"` responde 400 con
+- [x] Un `POST` con `"upcCode":"12345"` responde 400 con `upcCode debe tener exactamente 12 dígitos`.
+- [x] Un `POST` con `categoryCode: "BEB"` y `subCategoryCode: "LAC-LEC"` responde 400 con
       `La subcategoría LAC-LEC no pertenece a la categoría BEB`.
-- [ ] Un `POST` con `"token":"…"` en el body responde 400 con el mensaje que remite a `Authorization: Bearer`. Uno con
+- [x] Un `POST` con `"token":"…"` en el body responde 400 con el mensaje que remite a `Authorization: Bearer`. Uno con
       `"addedBy":"x"` responde 400 con el mensaje de auditoría.
-- [ ] Un `PUT /products/:id` de admin responde 200, cambia `updatedDate` y `modifiedBy`, y conserva `dateAdded` y
+- [x] Un `PUT /products/:id` de admin responde 200, cambia `updatedDate` y `modifiedBy`, y conserva `dateAdded` y
       `addedBy`.
-- [ ] Un `PUT` que pone el UPC de otro producto responde 409. Un `PUT` que deja el mismo UPC responde 200.
-- [ ] `PUT /products/999999` con un body válido responde 404.
-- [ ] `DELETE /products/:id` de admin responde 204 sin cuerpo, y un `GET` posterior de ese id responde 404.
-- [ ] Con un token de manager, `POST`, `PUT` y `DELETE` responden 403 con
+- [x] Un `PUT` que pone el UPC de otro producto responde 409. Un `PUT` que deja el mismo UPC responde 200.
+- [x] `PUT /products/999999` con un body válido responde 404.
+- [x] `DELETE /products/:id` de admin responde 204 sin cuerpo, y un `GET` posterior de ese id responde 404.
+- [x] Con un token de manager, `POST`, `PUT` y `DELETE` responden 403 con
       `No tienes permiso para realizar esta acción`, y el producto no cambia.
-- [ ] Sin token, `GET /products` y `GET /categories` responden 401.
-- [ ] `GET /products/1/delete` responde 405, con el header `Allow: DELETE`, el mensaje que remite al README, y sin
+- [x] Sin token, `GET /products` y `GET /categories` responden 401.
+- [x] `GET /products/1/delete` responde 405, con el header `Allow: DELETE`, el mensaje que remite al README, y sin
       borrar el producto 1.
-- [ ] `GET /categories` responde 200 con `[{ code, name }]` ordenado por `code`, e incluye `BEB`, `LAC`, `LIM`,
+- [x] `GET /categories` responde 200 con `[{ code, name }]` ordenado por `code`, e incluye `BEB`, `LAC`, `LIM`,
       `PAN` y `SNK`.
-- [ ] `GET /categories/BEB/subcategories` responde solo subcategorías con `categoryCode: "BEB"`. 
+- [x] `GET /categories/BEB/subcategories` responde solo subcategorías con `categoryCode: "BEB"`. 
       `GET /categories/XYZ/subcategories` responde 404 con `No existe la categoría XYZ`.
-- [ ] Toda respuesta de error (401, 403, 404, 405, 409, 429 y 500) tiene `statusCode`, `error`, `message` y
+- [x] Toda respuesta de error (401, 403, 404, 405, 409, 429 y 500) tiene `statusCode`, `error`, `message` y
       `requestId`, y el `requestId` coincide con el header `X-Request-Id`.
-- [ ] Una respuesta 200 también lleva el header `X-Request-Id`.
-- [ ] Una petición con `X-Request-Id: abc` recibe un `requestId` distinto de `abc`.
-- [ ] En el e2e, un error no previsto responde 500 con el mensaje genérico, y el cuerpo no contiene
+- [x] Una respuesta 200 también lleva el header `X-Request-Id`.
+- [x] Una petición con `X-Request-Id: abc` recibe un `requestId` distinto de `abc`.
+- [x] En el e2e, un error no previsto responde 500 con el mensaje genérico, y el cuerpo no contiene
       `relation "products" does not exist`.
-- [ ] Un error 500 deja en el log de la API una línea con el mismo `requestId` y el stack.
-- [ ] `npm test` pasa, y `npm run test:e2e` (de la SPEC 02 y de esta) pasa con la BD apagada.
-- [ ] `npm run build` y `npm run lint` pasan sin errores.
-- [ ] El `README.md` tiene la sección "API de productos y categorías" y una entrada en "Supuestos y decisiones" por
+- [x] Un error 500 deja en el log de la API una línea con el mismo `requestId` y el stack.
+- [x] `npm test` pasa, y `npm run test:e2e` (de la SPEC 02 y de esta) pasa con la BD apagada.
+- [x] `npm run build` y `npm run lint` pasan sin errores.
+- [x] El `README.md` tiene la sección "API de productos y categorías" y una entrada en "Supuestos y decisiones" por
       cada desviación del paso 13.
-- [ ] La SPEC 00 lista `PUT /products/:id` y `GET /products/:id/delete` (405).
+- [x] La SPEC 00 lista `PUT /products/:id` y `GET /products/:id/delete` (405).
 
 ## Decisiones tomadas y descartadas
 
