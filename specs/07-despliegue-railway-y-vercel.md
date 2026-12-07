@@ -1,6 +1,6 @@
 # SPEC 07 — Despliegue en producción: API y PostgreSQL en Railway, Front en Vercel
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 00, SPEC 02, SPEC 05
 > **Fecha:** 2026-12-07
 > **Objetivo:** Publicar una demo en línea con la API y su PostgreSQL en Railway y el Front en Vercel, con las URLs
