@@ -1,6 +1,6 @@
 # SPEC 06 — Orden, búsqueda y paginación del listado en la API, y generador de UPC al crear
 
-> **Estado:** Borrador
+> **Estado:** APROBADO
 > **Depende de:** SPEC 00, SPEC 03, SPEC 04
 > **Fecha:** 2026-12-07
 > **Objetivo:** Que `GET /products` ordene, busque y pagine con parámetros opcionales sin cambiar su respuesta, que

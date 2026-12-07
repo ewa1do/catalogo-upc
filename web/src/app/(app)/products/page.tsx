@@ -1,26 +1,25 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ListControls } from "@/components/list-controls";
+import { Pagination } from "@/components/pagination";
 import { ProductList, ProductListSkeleton } from "@/components/product-list";
 import { useAuth } from "@/components/auth-gate";
 import { Alert, Button, ButtonLink, inputClass } from "@/components/ui";
-import { normalizeText } from "@/lib/format";
+import {
+  type ProductListParams,
+  parseListParams,
+  toUrlQuery,
+} from "@/lib/list-params";
 import { useProducts } from "@/lib/queries";
-import type { Product } from "@/lib/types";
-
-// Filtro en memoria por UPC o descripción: el listado ya está descargado y la API no filtra (SPEC 03).
-function filterProducts(products: Product[], search: string): Product[] {
-  const query = normalizeText(search);
-  if (!query) {
-    return products;
-  }
-  return products.filter(
-    (product) =>
-      product.upcCode.includes(query) ||
-      normalizeText(product.upcDescription ?? "").includes(query),
-  );
-}
 
 // Después de crear, editar o eliminar se llega con ?aviso=… (SPEC 04, "Aviso de confirmación").
 const NOTICES: Record<string, string> = {
@@ -29,10 +28,13 @@ const NOTICES: Record<string, string> = {
   eliminado: "Producto eliminado.",
 };
 
-// Muestra el aviso y limpia el parámetro de la URL: recargar la página no lo repite.
-function useNotice(): string | null {
+// Muestra el aviso y quita solo ese parámetro de la URL: recargar la página no lo repite, y la página, el orden
+// y la búsqueda se conservan. Devuelve también el setter: al eliminar desde el listado, el aviso se muestra sin
+// navegar (ver DeleteProductDialog).
+function useNotice() {
   const router = useRouter();
-  const aviso = useSearchParams().get("aviso");
+  const searchParams = useSearchParams();
+  const aviso = searchParams.get("aviso");
   const [notice, setNotice] = useState<string | null>(null);
 
   // El texto se guarda en el estado porque el parámetro desaparece de la URL enseguida.
@@ -43,25 +45,107 @@ function useNotice(): string | null {
 
   useEffect(() => {
     if (aviso) {
-      router.replace("/products", { scroll: false });
+      const rest = new URLSearchParams(searchParams);
+      rest.delete("aviso");
+      const query = rest.toString();
+      router.replace(query ? `/products?${query}` : "/products", { scroll: false });
     }
-  }, [aviso, router]);
+  }, [aviso, searchParams, router]);
 
   // Next oculta el listado con Activity al navegar a otra pantalla: al volver, el aviso ya no se ve.
   useLayoutEffect(() => () => setNotice(null), []);
 
-  return notice;
+  return [notice, setNotice] as const;
+}
+
+// Los parámetros del listado salen de la URL, y cambiarlos es navegar. replace y no push: cada letra de la
+// búsqueda o cada cambio de página no deja una entrada en el historial, y "atrás" vuelve a la pantalla anterior.
+function useListParams() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // Memo sobre searchParams, que solo cambia cuando cambia la URL: así params es estable entre renders.
+  const params = useMemo(() => parseListParams(searchParams), [searchParams]);
+  const setParams = useCallback(
+    (next: ProductListParams) =>
+      router.replace(`/products${toUrlQuery(next)}`, { scroll: false }),
+    [router],
+  );
+  return [params, setParams] as const;
+}
+
+// El campo "Buscar" tiene estado propio para escribir sin esperar a la API. 300 ms después de la última tecla
+// escribe q en la URL y vuelve a la página 1: así no hay una petición por cada letra.
+function useSearch(
+  params: ProductListParams,
+  setParams: (next: ProductListParams) => void,
+) {
+  const [search, setSearch] = useState(params.q);
+
+  // Si q cambia desde fuera (atrás, "Limpiar búsqueda"), el campo lo sigue.
+  const [syncedQ, setSyncedQ] = useState(params.q);
+  if (params.q !== syncedQ) {
+    setSyncedQ(params.q);
+    setSearch(params.q);
+  }
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q === params.q) {
+      return;
+    }
+    const timer = setTimeout(() => setParams({ ...params, q, page: 1 }), 300);
+    return () => clearTimeout(timer);
+  }, [search, params, setParams]);
+
+  return [search, setSearch] as const;
+}
+
+// "Mostrando 21–40 de 112 productos". Con "Todos" o sin resultados, solo el total.
+function countLabel(params: ProductListParams, total: number, shown: number): string {
+  const products = total === 1 ? "producto" : "productos";
+  if (params.limit === "all" || shown === 0) {
+    return `${total} ${products}`;
+  }
+  const from = (params.page - 1) * params.limit + 1;
+  const to = from + shown - 1;
+  const range = from === to ? `${from}` : `${from}–${to}`;
+  return `Mostrando ${range} de ${total} ${products}`;
 }
 
 export default function ProductsPage() {
-  const products = useProducts();
-  const [search, setSearch] = useState("");
-  const notice = useNotice();
+  const [params, setParams] = useListParams();
+  const [search, setSearch] = useSearch(params, setParams);
+  const products = useProducts(params);
+  const [notice, setNotice] = useNotice();
   const isAdmin = useAuth().role === "admin";
+  const listTopRef = useRef<HTMLDivElement>(null);
 
-  const all = products.data ?? [];
-  const visible = filterProducts(all, search);
-  const isFiltering = normalizeText(search) !== "";
+  const items = products.data?.items ?? [];
+  const total = products.data?.total ?? 0;
+  const pageCount =
+    params.limit === "all" ? 1 : Math.max(1, Math.ceil(total / params.limit));
+  const isEmptyCatalog = products.data !== undefined && total === 0 && !params.q;
+  // Solo con datos de estos parámetros, no con los de la página anterior que muestra keepPreviousData.
+  const isOutOfRange =
+    products.data !== undefined && !products.isPlaceholderData && params.page > pageCount;
+
+  // La página pedida ya no existe (por ejemplo, al borrar el único producto de la última página, o con
+  // ?page=99 en la URL): se reemplaza por la última página válida.
+  useEffect(() => {
+    if (isOutOfRange) {
+      setParams({ ...params, page: pageCount });
+    }
+  }, [isOutOfRange, params, pageCount, setParams]);
+
+  function changePage(page: number) {
+    setParams({ ...params, page });
+    listTopRef.current?.scrollIntoView({ block: "start" });
+  }
+
+  function clearSearch() {
+    setSearch("");
+    setParams({ ...params, q: "", page: 1 });
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,10 +155,11 @@ export default function ProductsPage() {
             Productos
           </h1>
           <p aria-live="polite" className="min-h-5 text-sm text-ink-muted">
-            {products.data &&
-              (isFiltering
-                ? `${visible.length} de ${all.length} productos`
-                : `${all.length} productos`)}
+            {/* Con keepPreviousData, los datos en pantalla todavía son los de los parámetros anteriores: el
+                contador espera a los nuevos para no anunciar un rango que no es el que se ve. */}
+            {products.isPlaceholderData
+              ? "Cargando productos…"
+              : products.data && !isOutOfRange && countLabel(params, total, items.length)}
           </p>
         </div>
         {isAdmin && (
@@ -86,7 +171,7 @@ export default function ProductsPage() {
 
       {notice && <Alert tone="success">{notice}</Alert>}
 
-      {products.isPending && <ProductListSkeleton />}
+      {(products.isPending || isOutOfRange) && <ProductListSkeleton />}
 
       {products.error && (
         <Alert
@@ -102,36 +187,52 @@ export default function ProductsPage() {
         </Alert>
       )}
 
-      {products.data?.length === 0 && (
+      {isEmptyCatalog && (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6">
           <p>El catálogo no tiene productos.</p>
           {isAdmin && <ButtonLink href="/products/new">Nuevo producto</ButtonLink>}
         </div>
       )}
 
-      {all.length > 0 && (
+      {products.data && !isEmptyCatalog && !isOutOfRange && (
         <>
-          <div className="flex max-w-md flex-col gap-1.5">
-            <label htmlFor="search" className="font-medium">
-              Buscar
-            </label>
-            <input
-              id="search"
-              type="search"
-              placeholder="UPC o descripción"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={inputClass}
-            />
+          <div
+            ref={listTopRef}
+            className="flex scroll-mt-4 flex-col gap-3 md:flex-row md:items-end md:justify-between"
+          >
+            <div className="flex flex-col gap-1.5 md:w-full md:max-w-md">
+              <label htmlFor="search" className="font-medium">
+                Buscar
+              </label>
+              <input
+                id="search"
+                type="search"
+                placeholder="UPC o descripción"
+                autoComplete="off"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <ListControls params={params} onChange={setParams} />
           </div>
 
-          {visible.length > 0 ? (
-            <ProductList products={visible} />
+          {items.length > 0 ? (
+            // Mientras llega la página siguiente se ve la actual, atenuada.
+            <div
+              aria-busy={products.isPlaceholderData}
+              className={`flex flex-col gap-4 transition-opacity ${products.isPlaceholderData ? "opacity-60" : ""}`}
+            >
+              <ProductList
+                products={items}
+                onDeleted={() => setNotice(NOTICES.eliminado)}
+              />
+              <Pagination page={params.page} pageCount={pageCount} onChange={changePage} />
+            </div>
           ) : (
             <div className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6">
-              <p>Ningún producto coincide con «{search.trim()}».</p>
-              <Button variant="secondary" onClick={() => setSearch("")}>
+              <p>Ningún producto coincide con «{params.q}».</p>
+              <Button variant="secondary" onClick={clearSearch}>
                 Limpiar búsqueda
               </Button>
             </div>

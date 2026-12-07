@@ -62,8 +62,27 @@ describe('ProductsService', () => {
   let stored: Product | null;
 
   // Repositorios simulados: un solo producto guardado, y el catálogo de arriba.
+  // Doble del query builder de findAll: registra las llamadas y devuelve el producto guardado. Cada método
+  // devuelve el mismo objeto, como el builder real, para poder encadenarlos.
+  const qb: Record<
+    | 'leftJoinAndSelect'
+    | 'where'
+    | 'addOrderBy'
+    | 'offset'
+    | 'limit'
+    | 'getManyAndCount',
+    jest.Mock
+  > = {
+    leftJoinAndSelect: jest.fn(() => qb),
+    where: jest.fn(() => qb),
+    addOrderBy: jest.fn(() => qb),
+    offset: jest.fn(() => qb),
+    limit: jest.fn(() => qb),
+    getManyAndCount: jest.fn(() => Promise.resolve([[stored], 112])),
+  };
+
   const products = {
-    find: jest.fn(),
+    createQueryBuilder: jest.fn(() => qb),
     findOne: jest.fn(({ where }: { where: { id: number } }) =>
       Promise.resolve(stored?.id === where.id ? stored : null),
     ),
@@ -196,6 +215,98 @@ describe('ProductsService', () => {
       await expect(service.findOne(999)).rejects.toThrow(
         new NotFoundException('No existe un producto con el id 999'),
       );
+    });
+  });
+
+  describe('findAll', () => {
+    // Los ORDER BY en el orden en que se agregaron.
+    const orderBy = () => qb.addOrderBy.mock.calls as unknown[][];
+
+    it('sin query: todos por id, sin WHERE ni paginación, y el total', async () => {
+      const result = await service.findAll();
+
+      expect(result.total).toBe(112);
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({ id: 1, categoryCode: 'BEB' });
+      expect(qb.leftJoinAndSelect).toHaveBeenCalledWith('p.subcategory', 's');
+      expect(orderBy()).toEqual([['p.id', 'ASC', undefined]]);
+      expect(qb.where).not.toHaveBeenCalled();
+      expect(qb.offset).not.toHaveBeenCalled();
+      expect(qb.limit).not.toHaveBeenCalled();
+    });
+
+    it('limit=20 y page=3: salta 40 y toma 20', async () => {
+      await service.findAll({ limit: 20, page: 3 });
+
+      expect(qb.offset).toHaveBeenCalledWith(40);
+      expect(qb.limit).toHaveBeenCalledWith(20);
+    });
+
+    it('limit sin page: la primera página', async () => {
+      await service.findAll({ limit: 10 });
+
+      expect(qb.offset).toHaveBeenCalledWith(0);
+      expect(qb.limit).toHaveBeenCalledWith(10);
+    });
+
+    it('page sin limit se ignora: todos', async () => {
+      await service.findAll({ page: 3 });
+
+      expect(qb.offset).not.toHaveBeenCalled();
+      expect(qb.limit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'updated_desc',
+        [
+          ['COALESCE(p.updated_date, p.date_added)', 'DESC', undefined],
+          ['p.id', 'DESC', undefined],
+        ],
+      ],
+      [
+        'updated_asc',
+        [
+          ['COALESCE(p.updated_date, p.date_added)', 'ASC', undefined],
+          ['p.id', 'ASC', undefined],
+        ],
+      ],
+      [
+        'description_asc',
+        [
+          ['p.upc_description', 'ASC', 'NULLS LAST'],
+          ['p.id', 'ASC', undefined],
+        ],
+      ],
+      [
+        'description_desc',
+        [
+          ['p.upc_description', 'DESC', 'NULLS LAST'],
+          ['p.id', 'DESC', undefined],
+        ],
+      ],
+    ] as const)(
+      'sort=%s: su ORDER BY y desempate por id',
+      async (sort, expected) => {
+        await service.findAll({ sort });
+
+        expect(orderBy()).toEqual(expected);
+      },
+    );
+
+    it('q agrega el WHERE por UPC o descripción con el patrón', async () => {
+      await service.findAll({ q: 'Maíz' });
+
+      expect(qb.where).toHaveBeenCalledWith(
+        "p.upc_code LIKE :pattern OR lower(translate(p.upc_description, 'ÁÉÍÓÚÜáéíóúü', 'AEIOUUaeiouu')) LIKE :pattern",
+        { pattern: '%maiz%' },
+      );
+    });
+
+    it('q vacío no filtra', async () => {
+      await service.findAll({ q: '' });
+
+      expect(qb.where).not.toHaveBeenCalled();
     });
   });
 

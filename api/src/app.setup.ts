@@ -23,8 +23,10 @@ export function configureApp(app: INestApplication): void {
   );
   // Como lista y no como string: así el paquete cors compara el Origin de la petición y, si no coincide,
   // no manda Access-Control-Allow-Origin. Con un string lo mandaría siempre, venga de donde venga.
+  // exposedHeaders: sin eso, el navegador no deja leer X-Total-Count desde otro origen (SPEC 06).
   app.enableCors({
     origin: [process.env.CORS_ORIGIN ?? 'http://localhost:3001'],
+    exposedHeaders: ['X-Total-Count'],
   });
 }
 
@@ -42,12 +44,14 @@ const NOT_ALLOWED_REASONS: Record<string, string> = {
 
 // Los mensajes de los DTO ya están en español. El de un campo que el DTO no declara lo pone class-validator
 // en inglés ("property role should not exist"), así que ese se traduce aquí.
+// Sin repetidos: con ?page=abc fallan @IsInt y @Min, que tienen el mismo mensaje.
 function toMessages(errors: ValidationError[]): string[] {
-  return errors.flatMap((error) =>
+  const messages = errors.flatMap((error) =>
     Object.entries(error.constraints ?? {}).map(([rule, message]) =>
       rule === 'whitelistValidation' ? notAllowed(error.property) : message,
     ),
   );
+  return [...new Set(messages)];
 }
 
 function notAllowed(field: string): string {

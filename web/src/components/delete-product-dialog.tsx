@@ -8,12 +8,16 @@ import { Alert, Button, UpcCode } from "./ui";
 
 // Confirmación de borrado con <dialog> nativo: atrapa el foco y se cierra con Esc sin librerías. Quien lo
 // abre lo monta con el producto elegido y lo desmonta en onClose.
+// Con onDeleted (el listado), quien lo abrió muestra el aviso y se queda en su página, orden y búsqueda (SPEC 06).
+// Sin onDeleted (el detalle), navega al listado con ?aviso=eliminado.
 export function DeleteProductDialog({
   product,
   onClose,
+  onDeleted,
 }: {
   product: Product;
   onClose: () => void;
+  onDeleted?: () => void;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -36,13 +40,21 @@ export function DeleteProductDialog({
     }
   }
 
-  function confirm() {
-    deleteProduct.mutate(product, {
-      onSuccess: () => {
-        onClose();
-        router.push("/products?aviso=eliminado");
-      },
-    });
+  // mutateAsync y no los callbacks de mutate: si era el único producto de la última página, al recargarse el
+  // listado se desmonta la lista (y con ella este diálogo) mientras pasa a la página anterior, y TanStack Query
+  // no llama los callbacks de mutate en un componente desmontado. La promesa se resuelve igual.
+  async function confirm() {
+    try {
+      await deleteProduct.mutateAsync(product);
+    } catch {
+      return; // El error se muestra en el diálogo con deleteProduct.error.
+    }
+    onClose();
+    if (onDeleted) {
+      onDeleted();
+    } else {
+      router.push("/products?aviso=eliminado");
+    }
   }
 
   const description = product.upcDescription ?? "Sin descripción";

@@ -133,7 +133,8 @@ Endpoints:
 | POST | `/auth/login` | público |
 | GET | `/auth/login`: responde `405` y explica que se use el `POST` (decisión 5) | público |
 | GET | `/auth/me`: devuelve el usuario del token (SPEC 02) | admin, manager |
-| GET | `/products`, `/products/:id` | admin, manager |
+| GET | `/products`: acepta `sort`, `q`, `page` y `limit` opcionales y responde el total en `X-Total-Count` (SPEC 06). Sin parámetros, todos ordenados por `id` | admin, manager |
+| GET | `/products/:id` | admin, manager |
 | POST | `/products` | admin |
 | PUT | `/products/:id`: body completo, el mismo que el `POST` (SPEC 03) | admin |
 | DELETE | `/products/:id` | admin |
@@ -156,6 +157,7 @@ Cada una se crea con `/spec`, se aprueba a mano y se implementa con `/spec-impl`
 | `03-api-productos-y-catalogo` | HU-02 (API): CRUD, endpoints de categorías, validaciones, 404/409, filtro de errores | 01, 02 |
 | `04-front-completo` | HU-02, HU-03 y HU-04 (Front) y HU-E3: login, logout, listado, detalle, crear, editar, eliminar, selects dependientes, ocultar acciones al manager | 02, 03 |
 | `05-salud-pruebas-y-docker` | HU-E1 (cierre: prueba unitaria del DTO), HU-E2 (`/health` con Terminus como healthcheck) y el compose completo con el perfil `app` | 01, 03, 04 |
+| `06-listado-paginado-y-generador-upc` | Mejora de HU-02: orden, búsqueda y paginación de `GET /products` en la API, selects de orden y tamaño de página en `/products`, y botón "Generar UPC" en el alta | 03, 04 |
 
 Hitos sugeridos (hora de El Salvador): API (01 a 03) ~4:00 p. m., Front (04) ~7:00 p. m., extras y docs
 ~9:00 p. m., push final con margen antes de las 10:00 p. m.

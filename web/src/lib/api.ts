@@ -26,8 +26,29 @@ interface ApiFetchOptions {
 // lanza ApiError. El Front nunca manda X-Jwt-Secret ni un token en el body (decisiones 1 y 6).
 export async function apiFetch<T>(
   path: string,
-  { method = "GET", body }: ApiFetchOptions = {},
+  options: ApiFetchOptions = {},
 ): Promise<T> {
+  const response = await request(path, options);
+  return response.status === 204
+    ? (undefined as T)
+    : ((await response.json()) as T);
+}
+
+// Para listados: el body es el arreglo y el total viaja en el header X-Total-Count (SPEC 06).
+export async function apiFetchList<T>(
+  path: string,
+): Promise<{ items: T[]; total: number }> {
+  const response = await request(path, {});
+  const items = (await response.json()) as T[];
+  const total = Number(response.headers.get("X-Total-Count") ?? items.length);
+  return { items, total };
+}
+
+// Hace la petición y devuelve la respuesta si es 2xx. Si no, lanza ApiError.
+async function request(
+  path: string,
+  { method = "GET", body }: ApiFetchOptions,
+): Promise<Response> {
   const headers: Record<string, string> = {};
   const session = getSession();
   if (session) {
@@ -51,9 +72,7 @@ export async function apiFetch<T>(
   }
 
   if (response.ok) {
-    return response.status === 204
-      ? (undefined as T)
-      : ((await response.json()) as T);
+    return response;
   }
 
   const error = await readError(response);
