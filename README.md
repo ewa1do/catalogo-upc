@@ -72,7 +72,8 @@ Otros comandos (en `api/`):
 | `npm run migration:run` | Aplica las migraciones pendientes (la API y el seed ya lo hacen solos al arrancar) |
 | `npm run migration:revert` | Deshace la última migración |
 | `npm run migration:generate -- src/database/migrations/<Nombre>` | Genera una migración a partir de las entidades |
-| `npm test` | Pruebas de la validación del CSV, incluida una contra el archivo real |
+| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real) y `AuthService` |
+| `npm run test:e2e` | Pruebas e2e de login, guards y roles. No necesitan la base de datos |
 | `CSV_PATH=<ruta> npm run seed` | Carga otro archivo con la misma cabecera |
 
 ## Credenciales de prueba
@@ -81,6 +82,45 @@ Otros comandos (en `api/`):
 |---|---|---|
 | admin@prueba.local | Admin123! | admin |
 | manager@prueba.local | Manager123! | manager |
+
+## Autenticación
+
+Todos los endpoints exigen un token, salvo el login. El token se pide con `POST` y las credenciales van en el body:
+
+```bash
+curl -X POST localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin@prueba.local","password":"Admin123!"}'
+```
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "expiresIn": "8h",
+  "user": { "id": 1, "email": "admin@prueba.local", "role": "admin" }
+}
+```
+
+El token se envía en el header `Authorization: Bearer <token>` en todas las peticiones. `GET /auth/me` devuelve el
+usuario del token y sirve para comprobar que la sesión sigue viva:
+
+```bash
+TOKEN=$(curl -s -X POST localhost:3000/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin@prueba.local","password":"Admin123!"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).accessToken')
+curl localhost:3000/auth/me -H "Authorization: Bearer $TOKEN"
+```
+
+| Situación | Respuesta |
+|---|---|
+| Usuario inexistente o contraseña incorrecta | `401 Usuario o contraseña incorrectos` (el mismo mensaje en los dos casos) |
+| Sin token, con un esquema distinto de `Bearer` o con un token alterado | `401 No autenticado` |
+| Token expirado (duran **8 h**) | `401 La sesión expiró, inicia sesión de nuevo` |
+| Rol sin permiso | `403 No tienes permiso para realizar esta acción` |
+| `GET /auth/login?username=…&password=…` (el login del PDF) | `405` con el header `Allow: POST` y una explicación |
+| Sexto intento de login en un minuto desde la misma IP | `429 Demasiados intentos de inicio de sesión, espera un minuto` |
+
+El límite es de **5 intentos de login por minuto por IP** y cuenta también los logins correctos. Si lo alcanzas
+probando a mano, espera un minuto o reinicia la API: el contador vive en memoria.
 
 ## Supuestos y decisiones
 
@@ -113,6 +153,44 @@ funcionalidad tiene su spec en [`specs/`](specs/).
   credenciales están en el `.env` versionado (`SEED_*`).
 - **Las migraciones se aplican solas** al arrancar la API y el seed (`migrationsRun`), con `synchronize`
   desactivado. El esquema solo cambia mediante migraciones versionadas.
+
+### Autenticación y roles (HU-03, HU-04)
+
+Cada punto se aparta del PDF a propósito. El detalle está en [`specs/02-autenticacion-y-roles.md`](specs/02-autenticacion-y-roles.md).
+
+- **El secreto vive solo en la API; `X-Jwt-Secret` se ignora.** El PDF pide que el Front mande `JWT_SECRET` en
+  un header y que la API firme con él. Así cualquiera podría firmar su propio token con `role: admin`, y el secreto
+  quedaría en el bundle del navegador. La API firma y verifica solo con el `JWT_SECRET` de su `.env`, siempre con
+  `HS256`, y no arranca si falta. **Riesgo:** un evaluador que mande el header espera que se use. **Alternativa:**
+  ninguna segura. El `.env` se versiona porque el PDF lo pide para levantar sin configurar nada; en producción el
+  secreto se inyecta como variable de entorno y no se versiona.
+- **Mensaje único y tiempos igualados en el login.** Usuario inexistente y clave incorrecta responden el mismo 401.
+  Con un usuario inexistente igual se ejecuta `bcrypt.compare` contra un hash ficticio del mismo costo, así el
+  tiempo de respuesta tampoco revela qué emails existen. **Riesgo:** el usuario no sabe cuál de los dos datos
+  falló. **Alternativa:** mensajes distintos, que permiten enumerar usuarios.
+- **El token expira a las 8 h** (`JWT_EXPIRES_IN=8h`, una jornada). El PDF no pide expiración, y un token sin
+  expiración sirve para siempre si lo roban. **Riesgo:** una sesión abierta más de 8 h vuelve al login.
+  **Alternativa:** refresh tokens, fuera del alcance.
+- **Login por `POST` con body, no por `GET` con query.** Las credenciales en la URL terminan en los logs del
+  servidor y del proxy, en el historial del navegador y en el `Referer`. `GET /auth/login` responde `405` con
+  `Allow: POST` y un mensaje que remite aquí, y nunca devuelve un token. **Riesgo:** una prueba literal del
+  contrato del PDF falla. **Alternativa:** aceptar el `GET`, con el problema descrito.
+- **El token va en `Authorization: Bearer`, no en el body.** El PDF pone el token en el body para crear, editar y
+  eliminar. Un solo mecanismo para todas las peticiones es más simple y no mezcla autenticación con datos.
+  **Riesgo:** un cliente que mande `token` en el body recibe 401 (y 400 por el campo extra). **Alternativa:**
+  leer los dos lugares, con dos caminos que mantener.
+- **CORS solo para `CORS_ORIGIN`** (por defecto `http://localhost:3001`, el Front). **Riesgo:** abrir el Front
+  desde otro puerto u origen requiere cambiar la variable. **Alternativa:** CORS abierto, que expone la API a
+  cualquier sitio.
+- **El rol se lee del token, sin consultar la base de datos en cada petición.** **Riesgo:** un cambio de rol o un
+  usuario borrado se aplica en el siguiente login, con un máximo de 8 h de desfase. No hay administración de
+  usuarios en la app, así que el caso no se da. **Alternativa:** buscar al usuario en cada petición.
+- **Límite de 5 intentos de login por minuto por IP**, solo en `POST /auth/login`. Frena la fuerza bruta contra las
+  contraseñas. **Riesgo:** quien pruebe el login a mano puede ver un 429, y detrás de un proxy todos los clientes
+  comparten IP y se bloquean entre sí (`trust proxy` lo resolvería; la prueba corre en local).
+  **Alternativa:** sin límite, con la fuerza bruta abierta.
+- **Campos extra en el body responden 400.** `{"username": …, "password": …, "role": "admin"}` no se acepta en
+  silencio: el cliente sabe que la API no usó ese campo.
 
 ## Uso de IA
 
