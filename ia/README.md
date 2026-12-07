@@ -27,5 +27,6 @@
 | Plan con 14 desviaciones del enunciado por seguridad (secreto en header, contraseñas legibles, etc.) | _Pendiente de revisar_ | |
 | Tratamiento fila por fila del CSV | _Pendiente de revisar_ | |
 | Las 10 recomendaciones de la SPEC 01 (comando de carga, migraciones automáticas, estado `skipped`, usuarios semilla, UPC de 11 dígitos, pertenencia por prefijo, transacción única) | **Aceptado** | Cerraban huecos de la SPEC 00 con la opción más simple de defender en vivo. Ver `prompts/03-spec-01-modelo-y-carga.md` |
+| Login por `GET` del PDF (decisión 5 de la SPEC 00): tres opciones, recomendada la de responder `405` con una explicación | **Aceptado** (opción C) | No expone la contraseña en la URL, y un evaluador que pruebe el `GET` ve que la desviación es deliberada. Ver `prompts/05-decision-login-get.md` |
 
 <!-- Completar esta tabla a medida que avanza la implementación. -->
