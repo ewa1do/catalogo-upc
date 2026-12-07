@@ -176,6 +176,10 @@ desde `main`, así que el código (pasos 2 y 3) se integra a `main` antes de cre
    semilla salen del `.env` versionado, las del README. La URL pública no se escribe en ningún archivo. Prueba: el
    resumen muestra las mismas cifras que la carga local. `POST /auth/login` contra la API de producción con
    `admin@prueba.local` da `200`, y `GET /products` con ese token da el `X-Total-Count` esperado.
+   **Corrección durante la implementación:** Postgres de Railway no trae proxy TCP público, así que no existe
+   `DATABASE_PUBLIC_URL`. Para no exponer la BD a internet, la carga corrió dentro del contenedor de la API con
+   `railway ssh`: se copia `data/productos.csv` a `/tmp` y se ejecuta `node dist/import/seed.js` con `CSV_PATH` y
+   las variables `SEED_*` del `.env` versionado. Los comandos están en el README, en "Despliegue".
 7. **Vercel (el candidato, en el panel).** Importar `ewa1do/catalogo-upc` como proyecto `catalogo-upc`, con
    framework Next.js, Root Directory `web` y `NEXT_PUBLIC_API_URL` en Production. Desplegar. Si la URL no es
    `https://catalogo-upc.vercel.app`, Claude corrige `CORS_ORIGIN` en Railway con el MCP, y la API se redespliega.
