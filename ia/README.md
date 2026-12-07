@@ -26,5 +26,6 @@
 | Borrar `ia/` y trabajar solo con `specs/` (lo pedí yo) | **Modificado** a partir de una advertencia de la IA | El PDF exige `ia/` con `prompts/` y `planes/`. Quedó `specs/` para los planes y `ia/` como índice |
 | Plan con 14 desviaciones del enunciado por seguridad (secreto en header, contraseñas legibles, etc.) | _Pendiente de revisar_ | |
 | Tratamiento fila por fila del CSV | _Pendiente de revisar_ | |
+| Las 10 recomendaciones de la SPEC 01 (comando de carga, migraciones automáticas, estado `skipped`, usuarios semilla, UPC de 11 dígitos, pertenencia por prefijo, transacción única) | **Aceptado** | Cerraban huecos de la SPEC 00 con la opción más simple de defender en vivo. Ver `prompts/03-spec-01-modelo-y-carga.md` |
 
 <!-- Completar esta tabla a medida que avanza la implementación. -->
