@@ -25,7 +25,7 @@ export interface RowResult {
 }
 
 // Motivos que rechazan la fila. Cualquier otro motivo es una advertencia.
-const REJECTION_REASONS = new Set([
+export const REJECTION_REASONS = new Set<string>([
   'column_count_invalid',
   'upc_invalid_format',
   'category_missing',
