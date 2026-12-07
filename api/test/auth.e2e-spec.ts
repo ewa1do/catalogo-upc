@@ -259,6 +259,68 @@ describe('Límite de intentos de login (e2e)', () => {
   });
 });
 
+// El límite cuenta por req.ip. Con TRUST_PROXY=1 (producción, detrás del proxy de Railway), req.ip sale de la
+// última dirección de X-Forwarded-For. Sin la variable (local), el header se ignora.
+describe('Límite de intentos de login detrás de un proxy (e2e)', () => {
+  const credentials = {
+    username: 'admin@prueba.local',
+    password: 'Admin123!',
+  };
+
+  describe('con TRUST_PROXY=1', () => {
+    let app: INestApplication<App>;
+
+    // La variable se define antes de crear la app, porque configureApp la lee una sola vez.
+    beforeAll(async () => {
+      process.env.TRUST_PROXY = '1';
+      app = await createApp();
+    });
+    afterAll(async () => {
+      delete process.env.TRUST_PROXY;
+      await app.close();
+    });
+
+    const loginFrom = (ip: string) =>
+      request(app.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', ip)
+        .send(credentials);
+
+    it('el límite es por IP: el sexto login desde otra IP da 200 y desde la misma da 429', async () => {
+      for (let i = 0; i < 5; i++) {
+        await loginFrom('203.0.113.1').expect(200);
+      }
+      await loginFrom('203.0.113.2').expect(200);
+      await loginFrom('203.0.113.1').expect(429);
+    });
+  });
+
+  describe('sin TRUST_PROXY', () => {
+    let app: INestApplication<App>;
+
+    beforeAll(async () => {
+      delete process.env.TRUST_PROXY;
+      app = await createApp();
+    });
+    afterAll(async () => {
+      await app.close();
+    });
+
+    const loginFrom = (ip: string) =>
+      request(app.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', ip)
+        .send(credentials);
+
+    it('falsear X-Forwarded-For no salta el límite: el sexto login desde otra IP da 429', async () => {
+      for (let i = 0; i < 5; i++) {
+        await loginFrom('203.0.113.1').expect(200);
+      }
+      await loginFrom('203.0.113.2').expect(429);
+    });
+  });
+});
+
 describe('Guards de token y de rol (e2e)', () => {
   let app: INestApplication<App>;
   let jwt: JwtService;
