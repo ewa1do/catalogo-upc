@@ -61,16 +61,19 @@ hizo en su lugar.
 a la categoría, campos obligatorios). Decisión:
 
 - **Tabla de staging `csv_import_rows`** con **las 120 filas crudas**: columnas como texto, número de línea,
-  estado (`loaded`, `loaded_with_warnings`, `rejected`) y motivos. No se pierde ningún registro.
+  estado (`loaded`, `loaded_with_warnings`, `skipped`, `rejected`) y motivos. No se pierde ningún registro.
+  `skipped` es para las filas que no se cargan pero no son un error (una fila idéntica a otra anterior): así
+  120 = cargadas + con advertencias + omitidas + rechazadas, y un duplicado inofensivo no se mezcla con datos
+  inválidos (decidido en la SPEC 01).
 - **Tablas del catálogo** solo con filas válidas o normalizadas de forma segura.
-- **Resumen** al terminar: filas leídas, cargadas, con advertencias, rechazadas por motivo, y conteos de
+- **Resumen** al terminar: filas leídas, cargadas, con advertencias, omitidas, rechazadas por motivo, y conteos de
   categorías, subcategorías y productos.
 
 Hallazgos verificados con un script, identificados por el `Id` del CSV:
 
 | Id | Problema | Tratamiento |
 |---|---|---|
-| 2 (dos veces) | Fila idéntica duplicada | Se omite la segunda (advertencia) |
+| 2 (dos veces) | Fila idéntica duplicada | Se omite la segunda (estado `skipped`) |
 | 50 (dos veces) | Mismo Id, productos distintos | El Id del CSV no es llave: se guarda como `source_id`. Se cargan ambos |
 | 9 y 101 | Mismo UPC `731135748917`, productos distintos | Se carga el primero. El 101 se **rechaza** por UPC duplicado |
 | 102 y 103 | `010433218194` y `10433218194` (Excel le quitó el cero) | 103 se rechaza: al rellenarlo a 12 dígitos coincide con 102 |
@@ -103,7 +106,8 @@ products        (id serial PK, upc_code char(12) UNIQUE + CHECK, upc_description
                  subcategory_code FK → subcategories,
                  date_added timestamptz, updated_date timestamptz, added_by varchar, modified_by varchar)
 users           (id serial PK, email varchar UNIQUE, password_hash varchar, role enum('admin','manager'))
-csv_import_rows (id, file_sha256, line_number, source_id, columnas crudas text…, status, reasons text[], imported_at)
+csv_import_rows (id, file_sha256, line_number, source_id, columnas crudas text…,
+                 status ('loaded','loaded_with_warnings','skipped','rejected'), reasons text[], imported_at)
 ```
 
 - El producto guarda solo la subcategoría y la categoría sale de la relación. Así es **imposible** que quede con
