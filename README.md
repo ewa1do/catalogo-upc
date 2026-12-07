@@ -7,23 +7,63 @@ desde CSV a PostgreSQL, API REST en NestJS y Front en Next.js con autenticación
 
 ## Requisitos
 
-- Node.js 20.12 o superior (20 LTS, 22 LTS) y npm
 - Docker Desktop (o Docker Engine + Compose v2)
 - Puertos libres: 5432, 3000 y 3001
+- Solo para el desarrollo local: Node.js 20.12 o superior (20 LTS, 22 LTS) y npm
 
 ## Levantar el proyecto
+
+### Levantar todo con Docker
+
+Un solo comando levanta la base de datos, la carga inicial, la API y el Front, sin configurar nada. Antes, revisa
+que nada use los puertos 3000 y 3001 (por ejemplo, un `npm run dev` de este proyecto).
+
+```bash
+docker compose --profile app up -d --build
+docker compose ps -a
+```
+
+La primera vez tarda unos minutos, porque construye las imágenes. Cuando termina, `docker compose ps -a` muestra
+`db` y `api` como `(healthy)`, `web` como `Up` y `seed` como `Exited (0)`:
+
+| Servicio | Qué hace | Dónde |
+|---|---|---|
+| `db` | PostgreSQL 16 | `localhost:5432` |
+| `seed` | Aplica las migraciones, carga `data/productos.csv` y termina | — |
+| `api` | API NestJS. Arranca cuando la carga terminó bien. Su healthcheck es [`GET /health`](#salud-de-la-api-get-health) | http://localhost:3000 |
+| `web` | Front Next.js. Arranca cuando la API está `healthy` | http://localhost:3001 |
+
+```bash
+docker compose logs seed                 # resumen de la carga inicial (ver "Carga inicial")
+docker compose --profile app down        # apaga todo y conserva los datos
+docker compose --profile app down -v     # apaga todo y borra la base de datos
+```
+
+Repetir `docker compose --profile app up -d` vuelve a correr la carga, que no duplica nada. Después de cambiar el
+código, agrega `--build` para reconstruir las imágenes.
+
+### Desarrollo local
+
+La base de datos en Docker y la API y el Front con npm. Sin el perfil `app`, `docker compose up -d` levanta solo la
+base de datos, como el `docker-compose.yml` entregado.
 
 ```bash
 # 1. Base de datos
 docker compose up -d
 docker compose ps          # "db" debe aparecer como (healthy)
 
-# 2. API (http://localhost:3000)
-cd api && npm install && npm run start:dev
+# 2. Carga inicial (ver "Carga inicial")
+cd api && npm install && npm run seed
 
-# 3. Front (http://localhost:3001)
+# 3. API (http://localhost:3000)
+cd api && npm run start:dev
+
+# 4. Front (http://localhost:3001)
 cd web && npm install && npm run dev
 ```
+
+Si antes levantaste todo con Docker, apágalo con `docker compose --profile app down`: los contenedores `api` y
+`web` ocupan los puertos 3000 y 3001.
 
 ## Carga inicial
 
@@ -72,8 +112,8 @@ Otros comandos (en `api/`):
 | `npm run migration:run` | Aplica las migraciones pendientes (la API y el seed ya lo hacen solos al arrancar) |
 | `npm run migration:revert` | Deshace la última migración |
 | `npm run migration:generate -- src/database/migrations/<Nombre>` | Genera una migración a partir de las entidades |
-| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real), `AuthService` y `ProductsService` |
-| `npm run test:e2e` | Pruebas e2e de login, guards, roles, productos, categorías y formato de errores. No necesitan la base de datos |
+| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real), `AuthService`, `ProductsService` y las reglas del body de productos (`ProductInputDto`) |
+| `npm run test:e2e` | Pruebas e2e de login, guards, roles, productos, categorías, formato de errores y `/health`. No necesitan la base de datos |
 | `CSV_PATH=<ruta> npm run seed` | Carga otro archivo con la misma cabecera |
 
 ## Credenciales de prueba
@@ -196,6 +236,40 @@ Todo error de la API, en cualquier endpoint, tiene el mismo cuerpo:
 `X-Request-Id` con el mismo `requestId`. Ante un error inesperado (500), el cliente solo recibe
 `Ocurrió un error inesperado. Si persiste, reporta este requestId a soporte.`, y el detalle (mensaje y stack) queda
 en el log de la API con ese `requestId`.
+
+## Salud de la API (`GET /health`)
+
+Público: no pide token. Reporta el estado de la API y de la conexión a la base de datos (HU-E2), y es el
+healthcheck del servicio `api` en `docker-compose.yml`.
+
+```bash
+curl -i http://localhost:3000/health
+```
+
+Con la base de datos arriba responde `200`:
+
+```json
+{
+  "status": "ok",
+  "info": { "api": { "status": "up" }, "database": { "status": "up" } },
+  "error": {},
+  "details": { "api": { "status": "up" }, "database": { "status": "up" } }
+}
+```
+
+Si la base de datos está caída o no responde en 1,5 segundos, responde `503`:
+
+```json
+{
+  "status": "error",
+  "info": { "api": { "status": "up" } },
+  "error": { "database": { "status": "down" } },
+  "details": { "api": { "status": "up" }, "database": { "status": "down" } }
+}
+```
+
+El detalle del error queda en el log de la API con el `requestId` del header `X-Request-Id`. Cuando la base de
+datos vuelve, `/health` responde `200` otra vez sin reiniciar la API.
 
 ## Front
 
@@ -361,6 +435,36 @@ Cada punto se aparta del PDF o elige entre opciones a propósito. El detalle est
 - **Sin pruebas automatizadas del Front.** El Front se verificó con los criterios de aceptación de la SPEC 04.
   **Riesgo:** una regresión del Front puede pasar desapercibida. **Alternativa:** pruebas con Playwright, en una
   spec futura.
+
+### Docker y salud de la API (HU-E1, HU-E2)
+
+El detalle está en [`specs/05-salud-pruebas-y-docker.md`](specs/05-salud-pruebas-y-docker.md).
+
+- **El compose del evaluador se extiende con el perfil `app`.** Los servicios `seed`, `api` y `web` solo se
+  levantan con `--profile app`. `docker compose up -d` sigue levantando solo `db`, y `db` y `adminer` no cambian.
+  **Riesgo:** quien no lea el README levanta solo la base de datos. **Alternativa:** servicios sin perfil, que
+  ocuparían los puertos 3000 y 3001 del desarrollo local.
+- **La carga corre en un servicio `seed` que termina**, y la API espera a que termine con éxito
+  (`service_completed_successfully`). La carga sigue siendo un comando aparte (decisión 13 de la SPEC 00) y las
+  migraciones las aplica `seed` antes que la API, así que no compiten. **Riesgo:** si la carga falla, la API no
+  arranca. `docker compose logs seed` dice por qué. **Alternativa:** que la API cargue el CSV al arrancar, que
+  mezcla el arranque con la carga.
+- **El `503` de `/health` no lleva mensajes técnicos.** Lo responde `HealthController`, con el cuerpo de Terminus
+  sin el `message` de cada indicador. El detalle va al log con el `requestId`. El filtro global de errores no
+  cambia: el resto de los `5xx` sigue con el mensaje genérico. **Riesgo:** el cliente sabe qué indicador falló,
+  pero no por qué. **Alternativa:** devolver el mensaje, que puede mostrar el host o el puerto de la base de datos.
+- **`@nestjs/terminus` 11 y no 12.** La 12 solo se distribuye como módulo ES, y la API es CommonJS (Nest 11 con
+  Jest). La 11 es la línea de Nest 11. **Riesgo:** con la conexión rechazada, Terminus 11 no expone el error del
+  driver: el log dice `database: down`, y con un timeout dice `timeout of 1500ms exceeded`. **Alternativa:** pasar
+  la API a módulos ES, o un indicador propio con `SELECT 1`.
+- **La URL de la API queda fija al construir la imagen del Front** (`NEXT_PUBLIC_API_URL=http://localhost:3000`, de
+  `web/.env`). Quien llama a la API es el navegador, en la máquina del evaluador, donde el puerto 3000 apunta al
+  contenedor `api`. **Riesgo:** cambiar la URL obliga a reconstruir la imagen (`--build`). **Alternativa:** leer la
+  URL en tiempo de ejecución, con un endpoint de configuración en el Front.
+- **Imágenes sobre `node:22-alpine`**, una de las LTS que menciona el PDF. Alpine trae `wget`, que usa el
+  healthcheck. La API se construye en dos etapas (solo dependencias de producción en la imagen final). El Front usa
+  `next build` y `next start` con todas sus dependencias, sin tocar `next.config.ts`. **Riesgo:** la imagen del
+  Front pesa más de lo necesario. **Alternativa:** `output: 'standalone'`, que obliga a cambiar la configuración.
 
 ## Uso de IA
 
