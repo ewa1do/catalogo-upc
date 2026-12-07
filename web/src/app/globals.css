@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Tokens del sistema visual (SPEC 04, "Diseño visual"). Tema claro, sin gradientes ni sombras decorativas. */
+/* Tokens del sistema visual (SPEC 04, "Diseño visual"). Tema claro, sin degradados ni sombras decorativas. */
 @theme {
   --color-brand: #12355b;
   --color-action: #1d5fa8;

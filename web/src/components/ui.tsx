@@ -185,9 +185,12 @@ export function DateTime({ iso }: { iso: string | null }) {
   if (!iso) {
     return <span className="text-ink-muted">Sin registro</span>;
   }
+  // "26/11/25, 11:03 a. m.": si no cabe en una línea, se corta entre la fecha y la hora, nunca dentro.
+  const [date, time] = formatDate(iso).split(", ");
   return (
     <time dateTime={iso} title={iso} className="tabular-nums">
-      {formatDate(iso)}
+      <span className="whitespace-nowrap">{date},</span>{" "}
+      <span className="whitespace-nowrap">{time}</span>
     </time>
   );
 }

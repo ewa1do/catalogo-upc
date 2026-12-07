@@ -27,17 +27,17 @@ export function ProductList({ products }: { products: Product[] }) {
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
+      <div className="relative hidden overflow-x-auto rounded-lg border border-line bg-surface md:block">
         <table className="w-full text-left">
           <thead className="border-b border-line text-sm text-ink-muted">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">Descripción</th>
-              <th scope="col" className="px-4 py-3 font-medium">UPC</th>
-              <th scope="col" className="px-4 py-3 font-medium">Categoría</th>
-              <th scope="col" className="px-4 py-3 font-medium">Subcategoría</th>
-              <th scope="col" className="px-4 py-3 font-medium">Alta</th>
-              <th scope="col" className="px-4 py-3 font-medium">Modificación</th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">Descripción</th>
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">UPC</th>
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">Categoría</th>
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">Subcategoría</th>
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">Alta</th>
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">Modificación</th>
+              <th scope="col" className="px-2 py-3 font-medium lg:px-4">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
@@ -45,26 +45,29 @@ export function ProductList({ products }: { products: Product[] }) {
           <tbody>
             {products.map((product) => (
               <tr key={product.id} className="border-b border-line last:border-b-0">
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 lg:px-4">
                   <Description text={product.upcDescription} />
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">
+                <td className="px-2 py-3 whitespace-nowrap lg:px-4">
                   <UpcCode code={product.upcCode} />
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 lg:px-4">
                   <Badge>{product.categoryCode}</Badge>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 lg:px-4">
                   <Badge>{product.subCategoryCode}</Badge>
                 </td>
-                <td className="px-4 py-3 text-sm whitespace-nowrap text-ink-muted">
+                <td className="px-2 py-3 text-sm text-ink-muted lg:px-4">
                   <DateTime iso={product.dateAdded} />
                 </td>
-                <td className="px-4 py-3 text-sm whitespace-nowrap text-ink-muted">
+                <td className="px-2 py-3 text-sm text-ink-muted lg:px-4">
                   <DateTime iso={product.updatedDate} />
                 </td>
-                <td className="px-2 py-1 text-right whitespace-nowrap">
-                  {actions(product)}
+                <td className="px-2 py-1">
+                  {/* Apiladas hasta lg: a 768 px las tres acciones en fila no caben. */}
+                  <div className="flex flex-col items-end lg:flex-row lg:justify-end">
+                    {actions(product)}
+                  </div>
                 </td>
               </tr>
             ))}
