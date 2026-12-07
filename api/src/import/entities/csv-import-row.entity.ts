@@ -6,9 +6,7 @@ import {
   PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
-
-export type RowStatus =
-  'loaded' | 'loaded_with_warnings' | 'skipped' | 'rejected';
+import type { RowStatus } from '../row-validator';
 
 // Staging: cada línea del CSV, tal como llegó, con el resultado de validarla.
 // Las columnas del CSV son texto crudo a propósito: aquí no se pierde ninguna fila, ni las inválidas.
