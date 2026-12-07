@@ -91,7 +91,7 @@ falta una variable, la API no arranca: no toma en silencio un valor de desarroll
 | `JWT_SECRET` | 48 bytes al azar (`openssl rand -base64 48`) | Distinto del `.env` versionado. No se escribe en el repositorio, en el README ni en `ia/` |
 | `JWT_EXPIRES_IN` | `8h` | El mismo valor de la decisión 4 de la SPEC 00 |
 | `CORS_ORIGIN` | `https://catalogo-upc.vercel.app` (o la URL que asigne Vercel) | El único origen que puede llamar a la API desde el navegador |
-| `TRUST_PROXY` | `1` | Ver "Confianza en el proxy" |
+| `TRUST_PROXY` | `2` | Ver "Confianza en el proxy". Se planeó `1`; en producción hizo falta `2` |
 | `PORT` | `3000` | Fijo, para que el dominio público apunte siempre al mismo puerto |
 
 `NODE_ENV=production` ya viene del `api/Dockerfile`. Las variables `SEED_*` no se definen en Railway: solo las usa
@@ -122,6 +122,14 @@ if (process.env.TRUST_PROXY === '1') {
 `1` significa confiar en un solo salto. Express toma como `req.ip` la última dirección de `X-Forwarded-For`, la
 que agrega el proxy de Railway, y no la que pueda mandar el cliente. `ThrottlerGuard` cuenta por `req.ip`, así que
 el límite vuelve a ser por persona. Va en `configureApp` y no en `main.ts` para que las pruebas e2e lo ejerzan.
+
+**Corrección durante la implementación.** Con `TRUST_PROXY=1`, en producción el sexto login seguido desde la misma
+máquina dio `200`: el límite no se activaba nunca. El borde de Railway agrega su propia IP al final de
+`X-Forwarded-For`, y esa IP cambia entre conexiones, así que `req.ip` era distinto en cada petición. Como prevé la
+tabla de riesgos, se sube el número de saltos: `TRUST_PROXY` pasa a ser la cantidad de saltos de confianza (un
+entero mayor que 0), y Railway usa `2`. Con `2`, `req.ip` es la dirección anterior a la del borde: la que vio
+Railway, no la que pueda mandar el cliente. Una e2e más lo prueba con `TRUST_PROXY=2`: la IP del borde cambia en
+cada login y el límite sigue contando por cliente, y un `X-Forwarded-For` falseado no lo salta.
 
 ### Orden de creación
 
