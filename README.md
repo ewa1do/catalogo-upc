@@ -197,6 +197,34 @@ Todo error de la API, en cualquier endpoint, tiene el mismo cuerpo:
 `Ocurrió un error inesperado. Si persiste, reporta este requestId a soporte.`, y el detalle (mensaje y stack) queda
 en el log de la API con ese `requestId`.
 
+## Front
+
+Next.js 16 (App Router) en `web/`, en http://localhost:3001. Con la base de datos y la API levantadas:
+
+```bash
+cd web && npm install && npm run dev
+```
+
+- **Configuración:** `web/.env` está versionado y solo tiene `NEXT_PUBLIC_API_URL=http://localhost:3000`. Es una URL
+  pública que va al navegador: el Front no conoce `JWT_SECRET` ni ningún otro secreto.
+- **Fuentes:** IBM Plex Sans y Plex Mono se descargan con `next/font/google` en `npm run dev` y `npm run build`.
+  Sin red, el Front usa la fuente del sistema.
+- **Datos:** TanStack Query pide y guarda en caché el listado, el detalle y el catálogo de categorías. Crear,
+  editar o eliminar recarga el listado.
+
+| Ruta | Qué muestra | admin | manager |
+|---|---|---|---|
+| `/login` | Formulario de login. Con una sesión guardada, va a `/products` | sí | sí |
+| `/products` | Listado con búsqueda por UPC o descripción. Tabla desde 768 px y tarjetas en el móvil | Ver, editar, eliminar y "Nuevo producto" | Solo ver |
+| `/products/:id` | Detalle con la clasificación y la auditoría | Editar y eliminar | Solo ver |
+| `/products/new` | Formulario de alta con categoría y subcategoría dependientes | sí | "No tienes permiso para crear ni editar productos." |
+| `/products/:id/edit` | Formulario de edición con la auditoría en solo lectura | sí | "No tienes permiso para crear ni editar productos." |
+
+Sin sesión, cualquier ruta salvo `/login` lleva al login. Al entrar a una pantalla protegida el Front valida el
+token con `GET /auth/me`, y cualquier `401` (token vencido o alterado) cierra la sesión y lleva a
+`/login?sesion=vencida`. Eliminar pide confirmación en un diálogo que nombra el producto y su UPC. Después de
+crear, editar o eliminar, el listado muestra un aviso de confirmación.
+
 ## Supuestos y decisiones
 
 El análisis completo está en [`specs/00-analisis-y-decisiones.md`](specs/00-analisis-y-decisiones.md). Cada
@@ -302,6 +330,37 @@ Cada punto se aparta del PDF a propósito. El detalle está en [`specs/03-api-pr
   la misma forma que los del CSV, y la columna "fecha de modificación" del listado nunca queda vacía.
   **Riesgo:** no se distingue un producto recién creado de uno editado en el mismo segundo. **Alternativa:** `null`
   hasta la primera edición.
+
+### Front (HU-02, HU-03, HU-04)
+
+Cada punto se aparta del PDF o elige entre opciones a propósito. El detalle está en [`specs/04-front-completo.md`](specs/04-front-completo.md).
+
+- **La sesión vive en `localStorage`** (decisión 14 de la SPEC 00). El Front guarda la respuesta del login y manda
+  el token en `Authorization: Bearer`. **Riesgo:** un XSS podría leer el token. React escapa todo el contenido, no
+  hay `dangerouslySetInnerHTML` y el token expira a las 8 h. **Alternativa:** una cookie `httpOnly` emitida por la
+  API, que también permitiría proteger las rutas en el servidor de Next.
+- **El UPC duplicado se detecta con el `409` de la API, sin aviso previo.** HU-02 #5 pide avisar antes de guardar
+  consultando el listado. Eso descarga todo el catálogo, tiene condición de carrera (otro admin puede guardar el
+  mismo UPC entre la consulta y el guardado) y duplica la regla. El `409` sale del `UNIQUE` de la base de datos y
+  se muestra bajo el campo UPC. **Riesgo:** el aviso llega al guardar y no al escribir. **Alternativa:** consultar
+  el listado antes de enviar, con los problemas descritos.
+- **La auditoría se muestra en solo lectura y no se envía.** El body de `POST` y `PUT` lleva solo `upcCode`,
+  `upcDescription`, `categoryCode` y `subCategoryCode`. La fecha y el usuario los asigna la API (ver
+  [API de productos](#api-de-productos-hu-02-hu-04)). **Riesgo:** quien espere editar `addedBy` desde el
+  formulario no puede. **Alternativa:** ninguna segura.
+- **El rol que decide los botones sale de `GET /auth/me`, no de `localStorage`.** Un rol editado a mano en el
+  navegador no muestra acciones de admin, y la API igual respondería `403`. **Riesgo:** una petición más al entrar.
+  **Alternativa:** leer el rol guardado, que se puede alterar.
+- **Las fechas se muestran en hora de El Salvador (UTC−6)**, con `Intl.DateTimeFormat` y `America/El_Salvador`.
+  El valor UTC exacto de la API queda en el atributo `dateTime` de `<time>` y se ve al pasar el mouse. Todos ven la
+  misma hora sin importar la zona de su equipo. **Riesgo:** alguien fuera de El Salvador ve una hora distinta a la
+  de su reloj. **Alternativa:** la zona del navegador.
+- **La búsqueda filtra en memoria** el listado ya descargado, por UPC o descripción y sin distinguir mayúsculas ni
+  tildes. La API no filtra (SPEC 03). **Riesgo:** con miles de productos el listado completo pesa. **Alternativa:**
+  búsqueda y paginación en la API.
+- **Sin pruebas automatizadas del Front.** El Front se verificó con los criterios de aceptación de la SPEC 04.
+  **Riesgo:** una regresión del Front puede pasar desapercibida. **Alternativa:** pruebas con Playwright, en una
+  spec futura.
 
 ## Uso de IA
 
