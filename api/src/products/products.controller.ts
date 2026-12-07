@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -30,5 +30,15 @@ export class ProductsController {
     @CurrentUser() user: AuthUser,
   ): Promise<ProductResponse> {
     return this.productsService.create(dto, user);
+  }
+
+  @Put(':id')
+  @Roles(UserRole.Admin)
+  update(
+    @Param('id', ParseIdPipe) id: number,
+    @Body() dto: ProductInputDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ProductResponse> {
+    return this.productsService.update(id, dto, user);
   }
 }

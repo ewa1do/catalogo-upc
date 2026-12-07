@@ -57,6 +57,27 @@ export class ProductsService {
     return toProductResponse(await this.save(product));
   }
 
+  // PUT con el body completo y la misma validación que crear. Conserva dateAdded y addedBy, y actualiza
+  // updatedDate y modifiedBy con el usuario del token.
+  async update(
+    id: number,
+    dto: ProductInputDto,
+    user: AuthUser,
+  ): Promise<ProductResponse> {
+    const product = await this.findEntity(id);
+    const subcategory = await this.findClassification(
+      dto.categoryCode,
+      dto.subCategoryCode,
+    );
+    product.upcCode = dto.upcCode;
+    product.upcDescription = dto.upcDescription ?? null;
+    product.subcategoryCode = subcategory.code;
+    product.subcategory = subcategory;
+    product.updatedDate = new Date();
+    product.modifiedBy = user.email;
+    return toProductResponse(await this.save(product));
+  }
+
   // Con la subcategoría cargada, que es de donde sale categoryCode.
   private async findEntity(id: number): Promise<Product> {
     const product = await this.products.findOne({
