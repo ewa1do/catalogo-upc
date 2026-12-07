@@ -3,7 +3,28 @@
 Aplicación full-stack para administrar un catálogo de productos identificados por código UPC: carga inicial
 desde CSV a PostgreSQL, API REST en NestJS y Front en Next.js con autenticación JWT y roles.
 
-> En construcción. Esta guía se completa a medida que avanza la implementación.
+## Probar sin instalar nada: demo en línea
+
+| Qué | URL |
+|---|---|
+| Front (Vercel) | https://catalogo-upc.vercel.app |
+| API (Railway) | https://api-production-d6d2d308.up.railway.app ([`/health`](https://api-production-d6d2d308.up.railway.app/health)) |
+
+### Credenciales de prueba
+
+Las mismas en la demo y en local:
+
+| Usuario | Contraseña | Rol | Qué puede hacer |
+|---|---|---|---|
+| admin@prueba.local | Admin123! | admin | Ver, crear, editar y eliminar productos |
+| manager@prueba.local | Manager123! | manager | Solo ver el listado y el detalle |
+
+- La demo es un extra: el PDF evalúa el proyecto en local, con `docker compose --profile app up -d --build` (ver
+  [Levantar el proyecto](#levantar-el-proyecto)).
+- **Cualquiera con el repositorio puede modificar los datos**, porque las credenciales son públicas. Si alguien
+  borra productos, repetir la carga (ver [Despliegue](#despliegue)) los restaura. Las ediciones no se revierten.
+- El límite de 5 intentos de login por minuto es por IP también en producción (`TRUST_PROXY=2`).
+- El `JWT_SECRET` de producción no es el del `.env` versionado: un token firmado con ese secreto recibe `401`.
 
 ## Requisitos
 
@@ -65,22 +86,6 @@ cd web && npm install && npm run dev
 
 Si antes levantaste todo con Docker, apágalo con `docker compose --profile app down`: los contenedores `api` y
 `web` ocupan los puertos 3000 y 3001.
-
-## Demo en producción
-
-Un extra: la evaluación sigue siendo local, con `docker compose --profile app up -d --build`.
-
-| Qué | URL |
-|---|---|
-| Front (Vercel) | https://catalogo-upc.vercel.app |
-| API (Railway) | https://api-production-d6d2d308.up.railway.app ([`/health`](https://api-production-d6d2d308.up.railway.app/health)) |
-
-Se entra con las mismas [credenciales de prueba](#credenciales-de-prueba) que en local.
-
-- **Cualquiera con el repositorio puede modificar los datos**, porque las credenciales son públicas. Si alguien
-  borra productos, repetir la carga (ver "Despliegue") los restaura. Las ediciones no se revierten.
-- El límite de 5 intentos de login por minuto es por IP también en producción (`TRUST_PROXY=2`).
-- El `JWT_SECRET` de producción no es el del `.env` versionado: un token firmado con ese secreto recibe `401`.
 
 ## Despliegue
 
@@ -186,13 +191,6 @@ Otros comandos (en `api/`):
 | `npm run test:e2e` | Pruebas e2e de login, guards, roles, productos (también la query del listado y `X-Total-Count`), categorías, formato de errores y `/health`. No necesitan la base de datos |
 | `CSV_PATH=<ruta> npm run seed` | Carga otro archivo con la misma cabecera |
 
-## Credenciales de prueba
-
-| Usuario | Contraseña | Rol |
-|---|---|---|
-| admin@prueba.local | Admin123! | admin |
-| manager@prueba.local | Manager123! | manager |
-
 ## Autenticación
 
 Todos los endpoints exigen un token, salvo el login. El token se pide con `POST` y las credenciales van en el body:
@@ -220,8 +218,12 @@ TOKEN=$(curl -s -X POST localhost:3000/auth/login -H 'Content-Type: application/
 curl localhost:3000/auth/me -H "Authorization: Bearer $TOKEN"
 ```
 
+La API quita los espacios de los extremos del `username` y lo pasa a minúsculas (`" ADMIN@Prueba.local "` entra).
+La contraseña se compara tal cual: un espacio puede ser parte de ella.
+
 | Situación | Respuesta |
 |---|---|
+| `username` o `password` vacíos (o el `username` de solo espacios) | `400` con `username es obligatorio` o `password es obligatorio` |
 | Usuario inexistente o contraseña incorrecta | `401 Usuario o contraseña incorrectos` (el mismo mensaje en los dos casos) |
 | Sin token, con un esquema distinto de `Bearer` o con un token alterado | `401 No autenticado` |
 | Token expirado (duran **8 h**) | `401 La sesión expiró, inicia sesión de nuevo` |
