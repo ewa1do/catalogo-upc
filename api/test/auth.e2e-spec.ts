@@ -169,7 +169,14 @@ describe('POST /auth/login (e2e)', () => {
       password: 'Admin123!',
     }).expect(401);
 
-    expect(wrongPassword.body).toEqual(unknownUser.body);
+    // Todo igual salvo el requestId, que es distinto en cada petición (SPEC 03).
+    const withoutRequestId = (res: request.Response) => ({
+      ...(res.body as object),
+      requestId: undefined,
+    });
+    expect(withoutRequestId(wrongPassword)).toEqual(
+      withoutRequestId(unknownUser),
+    );
     expect(body(wrongPassword).message).toBe(
       'Usuario o contraseña incorrectos',
     );
