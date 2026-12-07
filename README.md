@@ -9,7 +9,8 @@ desde CSV a PostgreSQL, API REST en NestJS y Front en Next.js con autenticación
 
 - Docker Desktop (o Docker Engine + Compose v2)
 - Puertos libres: 5432, 3000 y 3001
-- Solo para el desarrollo local: Node.js 20.12 o superior (20 LTS, 22 LTS) y npm
+- Solo para el desarrollo local: Node.js 20.12 o superior (20 LTS, 22 LTS) y npm. Para `npm test` en `web/`,
+  Node.js 22.18 o superior: la prueba corre los `.ts` con el runner nativo de Node, sin compilarlos
 
 ## Levantar el proyecto
 
@@ -112,8 +113,8 @@ Otros comandos (en `api/`):
 | `npm run migration:run` | Aplica las migraciones pendientes (la API y el seed ya lo hacen solos al arrancar) |
 | `npm run migration:revert` | Deshace la última migración |
 | `npm run migration:generate -- src/database/migrations/<Nombre>` | Genera una migración a partir de las entidades |
-| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real), `AuthService`, `ProductsService` y las reglas del body de productos (`ProductInputDto`) |
-| `npm run test:e2e` | Pruebas e2e de login, guards, roles, productos, categorías, formato de errores y `/health`. No necesitan la base de datos |
+| `npm test` | Pruebas unitarias: validación del CSV (incluida una contra el archivo real), `AuthService`, `ProductsService` (también el orden, la búsqueda y la paginación del listado), las reglas del body de productos (`ProductInputDto`), la query del listado (`ListProductsQueryDto`) y el patrón de búsqueda (`toSearchPattern`) |
+| `npm run test:e2e` | Pruebas e2e de login, guards, roles, productos (también la query del listado y `X-Total-Count`), categorías, formato de errores y `/health`. No necesitan la base de datos |
 | `CSV_PATH=<ruta> npm run seed` | Carga otro archivo con la misma cabecera |
 
 ## Credenciales de prueba
@@ -169,7 +170,7 @@ Todas las rutas exigen `Authorization: Bearer <token>` (ver [Autenticación](#au
 
 | Método | Ruta | Rol | Respuestas |
 |---|---|---|---|
-| GET | `/products` | admin, manager | 200 |
+| GET | `/products` | admin, manager | 200 con `X-Total-Count`, 400 (ver [Orden, búsqueda y paginación](#orden-búsqueda-y-paginación-del-listado)) |
 | GET | `/products/:id` | admin, manager | 200, 400, 404 |
 | POST | `/products` | admin | 201, 400, 409 |
 | PUT | `/products/:id` | admin | 200, 400, 404, 409 |
@@ -217,6 +218,42 @@ curl localhost:3000/products -H "Authorization: Bearer $TOKEN"
   "addedBy": "admin@prueba.local",
   "modifiedBy": "admin@prueba.local"
 }
+```
+
+### Orden, búsqueda y paginación del listado
+
+`GET /products` acepta cuatro parámetros opcionales (SPEC 06). **Sin parámetros responde lo mismo que pide el PDF:**
+un arreglo con todos los productos, ordenados por `id`. El body siempre es el arreglo, y el total de productos que
+cumplen `q` (sin importar `page` ni `limit`) va en el header `X-Total-Count`, en toda respuesta `200`.
+
+| Parámetro | Valores | Ausente |
+|---|---|---|
+| `sort` | `updated_desc` (última modificación primero), `updated_asc`, `description_asc` (A → Z), `description_desc` | Orden por `id` |
+| `q` | Texto de hasta 100 caracteres. Busca en el UPC o en la descripción, sin distinguir mayúsculas ni vocales con tilde | Sin filtro |
+| `limit` | `10`, `20`, `50` o `100` | Todos los productos |
+| `page` | Entero desde `1`. Sin `limit` se ignora | `1` |
+
+- Todos los órdenes desempatan por `id`, así una página no cambia entre una petición y otra. El orden por
+  modificación usa la fecha de alta si el producto nunca se modificó. Los productos sin descripción van al final
+  en los dos sentidos.
+- `q=maiz` encuentra "Maíz", pero `pina` no encuentra "Piña": la `ñ` es otra letra. `%`, `_` y `\` se buscan
+  literales.
+- Una página fuera de rango responde `200` con `[]` y el `X-Total-Count` real.
+- `?limit=37`, `?sort=price`, `?page=0` o un parámetro que no existe (`?foo=1`) responden `400` con el
+  [formato común](#formato-de-los-errores), por ejemplo `"limit debe ser 10, 20, 50 o 100. Para ver todos, omítelo"`.
+
+```bash
+# Página 2 de 20, la última modificación primero
+curl -i "localhost:3000/products?sort=updated_desc&limit=20&page=2" -H "Authorization: Bearer $TOKEN"
+
+# Buscar sin tildes, de la A a la Z
+curl -i "localhost:3000/products?q=maiz&sort=description_asc" -H "Authorization: Bearer $TOKEN"
+```
+
+```
+HTTP/1.1 200 OK
+X-Total-Count: 3
+Access-Control-Expose-Headers: X-Total-Count
 ```
 
 ### Formato de los errores
@@ -285,19 +322,38 @@ cd web && npm install && npm run dev
   Sin red, el Front usa la fuente del sistema.
 - **Datos:** TanStack Query pide y guarda en caché el listado, el detalle y el catálogo de categorías. Crear,
   editar o eliminar recarga el listado.
+- **Pruebas:** `npm test` prueba el generador de UPC con el runner nativo de Node (`node --test`), sin
+  dependencias. Necesita Node.js 22.18 o superior.
 
 | Ruta | Qué muestra | admin | manager |
 |---|---|---|---|
 | `/login` | Formulario de login. Con una sesión guardada, va a `/products` | sí | sí |
-| `/products` | Listado con búsqueda por UPC o descripción. Tabla desde 768 px y tarjetas en el móvil | Ver, editar, eliminar y "Nuevo producto" | Solo ver |
+| `/products` | Listado con búsqueda por UPC o descripción, orden, tamaño de página y paginación. Tabla desde 768 px y tarjetas en el móvil | Ver, editar, eliminar y "Nuevo producto" | Solo ver |
 | `/products/:id` | Detalle con la clasificación y la auditoría | Editar y eliminar | Solo ver |
-| `/products/new` | Formulario de alta con categoría y subcategoría dependientes | sí | "No tienes permiso para crear ni editar productos." |
+| `/products/new` | Formulario de alta con categoría y subcategoría dependientes, y el botón "Generar UPC" | sí | "No tienes permiso para crear ni editar productos." |
 | `/products/:id/edit` | Formulario de edición con la auditoría en solo lectura | sí | "No tienes permiso para crear ni editar productos." |
 
 Sin sesión, cualquier ruta salvo `/login` lleva al login. Al entrar a una pantalla protegida el Front valida el
 token con `GET /auth/me`, y cualquier `401` (token vencido o alterado) cierra la sesión y lleva a
 `/login?sesion=vencida`. Eliminar pide confirmación en un diálogo que nombra el producto y su UPC. Después de
 crear, editar o eliminar, el listado muestra un aviso de confirmación.
+
+**Listado (SPEC 06).** Al entrar se ven 20 productos, con la última modificación primero: lo recién creado o
+editado queda arriba, junto al aviso. Arriba de la lista están "Buscar", "Ordenar por" (las cuatro opciones de
+`sort`) y "Mostrar" (10, 20, 50, 100 o Todos). Abajo están "Anterior", "Página X de Y" y "Siguiente", que no se
+muestran con "Todos" ni cuando todo cabe en una página. El contador dice "Mostrando 21–40 de 112 productos".
+
+- Todo el estado vive en la URL: `/products?page=2&limit=10&sort=description_asc&q=leche` muestra lo mismo al
+  recargar, al volver desde el detalle con "atrás" o al compartir el enlace. Un valor inválido en la URL
+  (`limit=37`) usa el valor por defecto.
+- La búsqueda la hace la API (`?q=`), así abarca todo el catálogo y no solo la página visible. Se envía 300 ms
+  después de la última tecla.
+- Cambiar el orden, el tamaño de página o la búsqueda vuelve a la página 1. Si la página ya no existe (por
+  ejemplo, al eliminar el único producto de la última página), el listado pasa a la última página válida.
+
+**Generador de UPC (SPEC 06).** En `/products/new`, "Generar UPC" llena el campo con un UPC-A válido: el prefijo `4`
+más 10 dígitos al azar y el dígito verificador. Lo calcula el Front (`web/src/lib/upc.ts`). Si por azar ya existe,
+la API responde el `409` de siempre bajo el campo, y se puede generar otro. En la edición no aparece.
 
 ## Supuestos y decisiones
 
@@ -393,9 +449,9 @@ Cada punto se aparta del PDF a propósito. El detalle está en [`specs/03-api-pr
 - **Editar con `PUT` y el body completo**, el mismo que el de crear. El PDF exige los tres códigos al crear y al
   editar, y el formulario manda todo. **Riesgo:** un cliente que quiera cambiar un solo campo tiene que mandar
   todos. **Alternativa:** `PATCH` parcial, que obliga a validar la subcategoría contra la categoría guardada.
-- **El listado devuelve todos los productos, sin paginar**, ordenados por `id`. El PDF pide "todos" y son unos 110.
-  **Riesgo:** con miles de productos la respuesta crece y el Front tarda. **Alternativa:** paginación con
-  `?page=&limit=` y búsqueda, cuando el catálogo lo pida.
+- **El listado sin parámetros devuelve todos los productos**, ordenados por `id`, como pide el PDF. El orden, la
+  búsqueda y la paginación son parámetros opcionales (SPEC 06, ver
+  [Listado paginado y generador de UPC](#listado-paginado-y-generador-de-upc-spec-06)).
 - **El UPC se valida como 12 dígitos, sin el dígito verificador UPC-A.** Es lo mismo que hace la carga, que deja
   entrar con advertencia la fila con el dígito verificador inválido. Así ese producto se puede editar sin cambiarle
   el UPC. **Riesgo:** se puede registrar un UPC que no existe en el mundo real. **Alternativa:** rechazar el dígito
@@ -429,12 +485,57 @@ Cada punto se aparta del PDF o elige entre opciones a propósito. El detalle est
   El valor UTC exacto de la API queda en el atributo `dateTime` de `<time>` y se ve al pasar el mouse. Todos ven la
   misma hora sin importar la zona de su equipo. **Riesgo:** alguien fuera de El Salvador ve una hora distinta a la
   de su reloj. **Alternativa:** la zona del navegador.
-- **La búsqueda filtra en memoria** el listado ya descargado, por UPC o descripción y sin distinguir mayúsculas ni
-  tildes. La API no filtra (SPEC 03). **Riesgo:** con miles de productos el listado completo pesa. **Alternativa:**
-  búsqueda y paginación en la API.
-- **Sin pruebas automatizadas del Front.** El Front se verificó con los criterios de aceptación de la SPEC 04.
-  **Riesgo:** una regresión del Front puede pasar desapercibida. **Alternativa:** pruebas con Playwright, en una
-  spec futura.
+- **Sin pruebas automatizadas de las pantallas del Front.** El Front se verificó con los criterios de aceptación de
+  las SPEC 04 y 06. Solo el generador de UPC tiene una prueba unitaria. **Riesgo:** una regresión de una pantalla
+  puede pasar desapercibida. **Alternativa:** pruebas con Playwright, en una spec futura.
+
+### Listado paginado y generador de UPC (SPEC 06)
+
+El detalle está en [`specs/06-listado-paginado-y-generador-upc.md`](specs/06-listado-paginado-y-generador-upc.md).
+
+- **El total va en el header `X-Total-Count`, no en el body.** Así `GET /products` sin parámetros responde
+  exactamente el arreglo del PDF, y el header va en toda respuesta `200`. CORS lo expone
+  (`Access-Control-Expose-Headers`) para que el Front lo lea desde otro origen. **Riesgo:** un cliente que no lea
+  headers no conoce el total. **Alternativa:** un sobre `{ items, total }`, que cambia el contrato del PDF.
+- **Sin `limit` responde todos, y `limit` acepta solo 10, 20, 50 o 100.** "Todos" en el Front es no enviar `limit`.
+  `page` sin `limit` se ignora, y una página fuera de rango responde `[]` con el total real: las dos son consultas
+  válidas, y el Front corrige la página con el total. **Riesgo:** un cliente que pida `limit=25` recibe `400`.
+  **Alternativa:** `limit` libre de 1 a 100.
+- **Un parámetro desconocido responde `400`.** Es la regla que ya se aplica al body (`forbidNonWhitelisted`), y
+  evita que un error de tipeo (`?limt=10`) devuelva todo en silencio. **Riesgo:** un cliente que mande un parámetro
+  que el PDF no define recibe `400` donde antes recibía el listado. El mensaje dice cuál sobra. **Alternativa:**
+  ignorar los parámetros desconocidos.
+- **La búsqueda quita las tildes con `translate()` en SQL, y no quita la `ñ`.** No necesita la extensión `unaccent`
+  ni una migración. La `ñ` es otra letra en español, así que "pina" no encuentra "Piña"; la búsqueda en memoria de
+  la SPEC 04 sí la quitaba. `%`, `_` y `\` se escapan para que `?q=%` no devuelva todo el catálogo. **Riesgo:**
+  otras letras con diacrítico (`à`, `ç`) se comparan tal cual. **Alternativa:** `unaccent`, con `CREATE EXTENSION`.
+- **La paginación usa `offset`/`limit` y no `skip`/`take` de TypeORM.** Con el join a la subcategoría, `skip`/`take`
+  arma una subconsulta con `DISTINCT` que no acepta ordenar por una expresión (`COALESCE`) y respondía `500`. La
+  relación es muchos a uno (una fila por producto), así que el resultado es el mismo. **Riesgo:** si algún día se
+  une una relación uno a muchos, las páginas se cortarían por filas y no por productos. **Alternativa:** `skip`/`take`
+  ordenando por columnas en lugar de expresiones.
+- **El estado del listado vive en la URL** y cambia con `router.replace`. Sobrevive a recargar y a volver desde el
+  detalle, y se puede compartir. `replace` y no `push`: cada letra de la búsqueda o cada página no deja una entrada
+  en el historial. **Riesgo:** "atrás" no recorre las páginas vistas, vuelve a la pantalla anterior.
+  **Alternativa:** `push`, que llena el historial.
+- **Eliminar desde el listado muestra el aviso sin navegar**, y se queda en la misma página, orden y búsqueda.
+  Desde el detalle sigue navegando a `/products?aviso=eliminado`. Si el listado navegara con el aviso, competiría con
+  la corrección de la página fuera de rango y el router de Next se quedaría solo con la última navegación, sin el
+  aviso. **Riesgo:** el aviso de eliminar no se repite con el botón "atrás". **Alternativa:** ninguna más simple.
+- **"Generar UPC" solo en el alta, con prefijo `4` y dígito verificador válido.** GS1 reserva el prefijo `4` para uso
+  interno de la tienda, así que un UPC generado no coincide con el de un fabricante. Cambiarle el UPC a un producto
+  existente por uno al azar no es un caso de uso real. **Riesgo:** dos UPC generados pueden coincidir; la
+  probabilidad es despreciable y lo atrapa el `409`. **Alternativa:** un endpoint que genere y verifique, que suma
+  un endpoint, un rol y pruebas, y aun así tiene carrera entre generar y guardar.
+- **La API no valida el dígito verificador**, ni con el generador. El PDF no lo pide, y el producto 106 del CSV (con
+  el verificador inválido) no se podría editar. **Riesgo y alternativa:** los del punto "El UPC se valida como 12
+  dígitos" de [API de productos](#api-de-productos-hu-02-hu-04).
+- **La prueba del generador usa `node --test` y no Jest ni Vitest.** El runner nativo de Node corre los `.ts` sin
+  compilarlos y no suma dependencias a `web/`. Para eso `web/tsconfig.json` tiene `allowImportingTsExtensions`
+  (válido porque ya usa `noEmit`), y el script silencia la advertencia `MODULE_TYPELESS_PACKAGE_JSON` de Node, que
+  sale porque `web/package.json` no declara `"type": "module"`. **Riesgo:** necesita Node.js 22.18 o superior, y la
+  prueba no corre en las imágenes de Docker. **Alternativa:** Vitest, una dependencia y una configuración para una
+  sola función.
 
 ### Docker y salud de la API (HU-E1, HU-E2)
 
