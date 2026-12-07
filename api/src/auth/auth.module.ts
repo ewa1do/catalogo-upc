@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { UsersModule } from '../users/users.module';
+import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
 
 @Module({
   imports: [
@@ -34,6 +38,13 @@ import { AuthService } from './auth.service';
       },
     }),
   ],
-  providers: [AuthService],
+  controllers: [AuthController],
+  providers: [
+    AuthService,
+    // Guards globales, en este orden: primero quién eres (token) y después qué puedes hacer (rol).
+    // Si a un endpoint nuevo se le olvida un decorador, queda cerrado y no abierto.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
 })
 export class AuthModule {}
