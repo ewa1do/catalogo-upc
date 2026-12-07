@@ -1,6 +1,6 @@
 # SPEC 02 — Autenticación con JWT, guards y roles
 
-> **Estado:**  APROBADO
+> **Estado:** Implementado
 > **Depende de:** SPEC 00, SPEC 01
 > **Fecha:** 2026-12-07
 > **Objetivo:** Agregar a la API `POST /auth/login` con JWT firmado solo por el servidor, y guards globales que exigen el token en todos los endpoints y restringen por rol (HU-03 en la API y HU-04 #4).
@@ -174,38 +174,38 @@ Todos los comandos se ejecutan en `api/`, salvo que se indique otra cosa. Un com
 
 ## Criterios de aceptación
 
-- [ ] `curl -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"username":"admin@prueba.local","password":"Admin123!"}'`
+- [x] `curl -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"username":"admin@prueba.local","password":"Admin123!"}'`
       responde 200 con `accessToken`, `expiresIn: "8h"` y `user.role: "admin"`.
-- [ ] El payload del token decodificado tiene `sub`, `email`, `role`, `iat` y `exp`, con `exp - iat = 28800`. Su
+- [x] El payload del token decodificado tiene `sub`, `email`, `role`, `iat` y `exp`, con `exp - iat = 28800`. Su
       header dice `"alg":"HS256"`. No contiene el hash ni la contraseña.
-- [ ] El login de `manager@prueba.local` / `Manager123!` devuelve `user.role: "manager"`.
-- [ ] Una clave incorrecta y un usuario inexistente responden 401 con el **mismo** cuerpo exacto:
+- [x] El login de `manager@prueba.local` / `Manager123!` devuelve `user.role: "manager"`.
+- [x] Una clave incorrecta y un usuario inexistente responden 401 con el **mismo** cuerpo exacto:
       `Usuario o contraseña incorrectos`.
-- [ ] En `auth.service.spec.ts`, con un usuario inexistente se llama a `bcrypt.compare` una vez.
-- [ ] `"username": "  ADMIN@Prueba.local "` con la clave correcta responde 200.
-- [ ] Un body sin `password` responde 400, y un body con un campo extra (`"role":"admin"`) también responde 400.
-- [ ] `GET /auth/login?username=admin@prueba.local&password=Admin123!` responde 405, con el header `Allow: POST`
+- [x] En `auth.service.spec.ts`, con un usuario inexistente se llama a `bcrypt.compare` una vez.
+- [x] `"username": "  ADMIN@Prueba.local "` con la clave correcta responde 200.
+- [x] Un body sin `password` responde 400, y un body con un campo extra (`"role":"admin"`) también responde 400.
+- [x] `GET /auth/login?username=admin@prueba.local&password=Admin123!` responde 405, con el header `Allow: POST`
       y el mensaje que remite al README. No devuelve token aunque las credenciales sean correctas.
-- [ ] El sexto `POST /auth/login` en menos de un minuto desde la misma IP responde 429 con
+- [x] El sexto `POST /auth/login` en menos de un minuto desde la misma IP responde 429 con
       `Demasiados intentos de inicio de sesión, espera un minuto`, aunque las credenciales sean correctas.
-- [ ] `GET /auth/me` sin token responde 401 `No autenticado`. Con `Authorization: Basic …` o con un token
+- [x] `GET /auth/me` sin token responde 401 `No autenticado`. Con `Authorization: Basic …` o con un token
       alterado, también.
-- [ ] `GET /auth/me` con un token válido responde 200 con `{ id, email, role }`.
-- [ ] Un token firmado con otro secreto y enviado junto con `X-Jwt-Secret: <ese secreto>` responde 401.
-- [ ] Un token expirado responde 401 `La sesión expiró, inicia sesión de nuevo`.
-- [ ] En el e2e, un token de `manager` en `GET /test/admin` responde 403 con
+- [x] `GET /auth/me` con un token válido responde 200 con `{ id, email, role }`.
+- [x] Un token firmado con otro secreto y enviado junto con `X-Jwt-Secret: <ese secreto>` responde 401.
+- [x] Un token expirado responde 401 `La sesión expiró, inicia sesión de nuevo`.
+- [x] En el e2e, un token de `manager` en `GET /test/admin` responde 403 con
       `No tienes permiso para realizar esta acción`. Uno de `admin` responde 200, y uno de `manager` en
       `GET /test/any` también.
-- [ ] `GET /` responde 404: el endpoint del andamiaje ya no existe.
-- [ ] Un preflight `OPTIONS /auth/login` con `Origin: http://localhost:3001` devuelve
+- [x] `GET /` responde 404: el endpoint del andamiaje ya no existe.
+- [x] Un preflight `OPTIONS /auth/login` con `Origin: http://localhost:3001` devuelve
       `Access-Control-Allow-Origin: http://localhost:3001`. Con `Origin: http://evil.example` no devuelve ese header.
-- [ ] Con `JWT_SECRET=` (vacío) en el entorno, `npm run start` termina con un error que nombra `JWT_SECRET`.
-- [ ] `.env` y `.env.example` tienen `JWT_EXPIRES_IN=8h` y `CORS_ORIGIN=http://localhost:3001`.
-- [ ] `npm test` pasa, y `npm run test:e2e` pasa con la BD apagada (`docker compose stop`).
-- [ ] `npm run build` y `npm run lint` pasan sin errores.
-- [ ] El `README.md` tiene la sección "Autenticación" con el `curl` de login, y una entrada en "Supuestos y
+- [x] Con `JWT_SECRET=` (vacío) en el entorno, `npm run start` termina con un error que nombra `JWT_SECRET`.
+- [x] `.env` y `.env.example` tienen `JWT_EXPIRES_IN=8h` y `CORS_ORIGIN=http://localhost:3001`.
+- [x] `npm test` pasa, y `npm run test:e2e` pasa con la BD apagada (`docker compose stop`).
+- [x] `npm run build` y `npm run lint` pasan sin errores.
+- [x] El `README.md` tiene la sección "Autenticación" con el `curl` de login, y una entrada en "Supuestos y
       decisiones" por cada desviación del paso 11.
-- [ ] La SPEC 00 incluye `GET /auth/me` y el código `429`.
+- [x] La SPEC 00 incluye `GET /auth/me` y el código `429`.
 
 ## Decisiones tomadas y descartadas
 
