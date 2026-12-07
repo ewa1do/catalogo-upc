@@ -36,6 +36,16 @@ Decisiones que la spec no fijaba o que cambiaron al probar:
 | Decisión | Motivo |
 |---|---|
 | Valores de `api/railway.json` fijados directamente en el servicio | La CLI de Railway no permite fijar la ruta del archivo de configuración, y el MCP no tenía sesión |
-| `CORS_ORIGIN=https://web-henna-one-60.vercel.app` | El proyecto de Vercel se llama `web`, no `catalogo-upc`. Los alias `*-ewa1dos-projects.vercel.app` piden iniciar sesión en Vercel |
+| `CORS_ORIGIN=https://web-henna-one-60.vercel.app`, y después `https://catalogo-upc.vercel.app` | El proyecto de Vercel se llamaba `web`, y su URL pública era `web-henna-one-60.vercel.app` (los alias `*-ewa1dos-projects.vercel.app` piden iniciar sesión en Vercel). Después cambié el dominio a `catalogo-upc.vercel.app`, el que planeaba la spec |
 | Carga inicial dentro del contenedor con `railway ssh`, no contra la URL pública de la BD | Postgres de Railway no trae proxy TCP público. Crearlo fue bloqueado por el sistema de permisos de Claude Code porque expone la BD a internet. Con SSH, la BD sigue privada |
 | `TRUST_PROXY=2` y no `1` | Con `1`, en producción el sexto login seguido daba `200`: el borde de Railway agrega su propia IP, que cambia entre conexiones. Se aplicó la mitigación prevista en la spec (subir los saltos) y se agregó una e2e de 2 saltos. Después, el sexto login da `429`, y un `X-Forwarded-For` o `X-Real-IP` falseado no lo salta |
+
+## Cambio de dominio del Front
+
+Después de la implementación cambié el dominio del Front en Vercel y pedí:
+
+> cambie el nombre de la url por catalogo-upc.vercel.app, cambiemos la documentacion y push de nuevo para actualizarla
+
+La IA comprobó que `https://catalogo-upc.vercel.app` responde sin pedir login y que su bundle apunta a la API de
+Railway. Advirtió que la API solo aceptaba el origen anterior en CORS, así que cambió `CORS_ORIGIN` en Railway antes
+de tocar la documentación. Después actualizó el README y probó CORS con el origen nuevo.
