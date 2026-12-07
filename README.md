@@ -38,8 +38,9 @@ _Pendiente._
 
 ## Supuestos y decisiones
 
-_Pendiente._ Ver el análisis en [`ia/planes/01-analisis-y-plan.md`](ia/planes/01-analisis-y-plan.md).
+_Pendiente._ Ver el análisis en [`specs/00-analisis-y-decisiones.md`](specs/00-analisis-y-decisiones.md).
 
 ## Uso de IA
 
-Documentado en [`ia/`](ia/README.md).
+Documentado en [`ia/`](ia/README.md). El proyecto se trabaja con spec-driven development: las specs están en
+[`specs/`](specs/).

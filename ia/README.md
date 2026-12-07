@@ -5,20 +5,25 @@
 - **Claude Code** (modelo Claude Opus 5.5), en la terminal, con acceso al repositorio. Se usó para leer el
   enunciado, analizar el CSV, generar el andamiaje, proponer el plan y escribir código bajo revisión.
 
-## Cómo se usó
+## Cómo se usó: spec-driven development
 
 1. **Análisis**: la IA leyó el PDF y el CSV y produjo un inventario de requisitos riesgosos y de filas con
-   problemas (`planes/01-analisis-y-plan.md`). Los hallazgos del CSV se verificaron con scripts, no a ojo.
-2. **Plan**: decisiones de diseño y orden de commits propuestos por la IA y revisados por mí antes de implementar.
-3. **Implementación**: paso a paso, un commit por paso, revisando cada diff.
+   problemas (`specs/00-analisis-y-decisiones.md`). Los hallazgos del CSV se verificaron con scripts, no a ojo.
+2. **Spec por funcionalidad** con la skill `/spec`: la IA pregunta lo ambiguo antes de escribir, yo respondo y
+   la spec queda en `specs/NN-nombre.md` en estado `Borrador`. La reviso y la paso a `Aprobado` a mano.
+3. **Implementación** con la skill `/spec-impl`: solo arranca con specs aprobadas, trabaja en una rama
+   `spec-NN-nombre` y se detiene después de cada paso del plan para que revise el diff. Yo hago el commit de
+   cada paso.
 
-Los prompts están en `prompts/` y los planes en `planes/`.
+- `prompts/`: los prompts y comandos `/spec` que usé, con mis respuestas a las preguntas de la IA.
+- `planes/`: apunta a `specs/`, donde viven los planes.
 
 ## Qué acepté, qué modifiqué y qué descarté
 
 | Qué propuso o generó la IA | Decisión | Por qué |
 |---|---|---|
 | Andamiaje de la API con Nest CLI 12 (por defecto: Vitest, ESM y el módulo de telemetría `@nestjs/observe`, que envía trazas a un servicio externo) | **Descartado**, regenerado con Nest CLI 11 | El PDF pide pruebas con Jest (HU-E1), y no quiero mandar telemetría de la app a un tercero sin necesidad |
+| Borrar `ia/` y trabajar solo con `specs/` (lo pedí yo) | **Modificado** a partir de una advertencia de la IA | El PDF exige `ia/` con `prompts/` y `planes/`. Quedó `specs/` para los planes y `ia/` como índice |
 | Plan con 14 desviaciones del enunciado por seguridad (secreto en header, contraseñas legibles, etc.) | _Pendiente de revisar_ | |
 | Tratamiento fila por fila del CSV | _Pendiente de revisar_ | |
 

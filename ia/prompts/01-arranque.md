@@ -17,7 +17,7 @@
    su categoría y filas con un número de columnas incorrecto.
 3. Creó el repositorio `catalogo-upc/` con commits separados: archivos entregados, API (NestJS) y Front (Next.js).
 4. Levantó PostgreSQL con el `docker-compose.yml` entregado y verificó que quedara `healthy`.
-5. Escribió el plan `planes/01-analisis-y-plan.md`.
+5. Escribió el plan `planes/01-analisis-y-plan.md` (hoy `specs/00-analisis-y-decisiones.md`).
 
 ## Extracto relevante
 
