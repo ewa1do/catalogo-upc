@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "./api";
-import type { Category, Product, ProductInput } from "./types";
+import type { Category, Product, ProductInput, Subcategory } from "./types";
 
 // Lecturas y escrituras de la API con TanStack Query. Las claves están en la SPEC 04.
 
@@ -36,6 +36,18 @@ export function useCategories() {
   return useQuery<Category[], ApiError>({
     queryKey: ["categories"],
     queryFn: () => apiFetch<Category[]>("/categories"),
+  });
+}
+
+// Subcategorías de una categoría (HU-E3). Sin categoría elegida no se pide nada.
+export function useSubcategories(categoryCode: string) {
+  return useQuery<Subcategory[], ApiError>({
+    queryKey: ["subcategories", categoryCode],
+    queryFn: () =>
+      apiFetch<Subcategory[]>(
+        `/categories/${encodeURIComponent(categoryCode)}/subcategories`,
+      ),
+    enabled: categoryCode !== "",
   });
 }
 

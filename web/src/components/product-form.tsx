@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { ApiError } from "@/lib/api";
-import { useCategories } from "@/lib/queries";
-import type { Product, ProductInput, Subcategory } from "@/lib/types";
+import { useCategories, useSubcategories } from "@/lib/queries";
+import type { Product, ProductInput } from "@/lib/types";
 import {
   Alert,
   Button,
@@ -76,7 +76,7 @@ export function ProductForm({
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitted, setSubmitted] = useState(false);
   const categories = useCategories();
-  const subcategories: Subcategory[] = [];
+  const subcategories = useSubcategories(values.categoryCode);
 
   // Next conserva las páginas ocultas en el DOM (Activity): los ids no se pueden repetir entre alta y edición.
   const formId = useId();
@@ -89,6 +89,11 @@ export function ProductForm({
 
   function setField(name: FieldName, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
+  }
+
+  // Selects dependientes: otra categoría deja la subcategoría vacía, porque la elegida ya no le pertenece.
+  function setCategory(categoryCode: string) {
+    setValues((current) => ({ ...current, categoryCode, subCategoryCode: "" }));
   }
 
   // Después del primer envío, se vuelve a validar al salir de cada campo.
@@ -133,6 +138,13 @@ export function ProductForm({
 
   const upcHint = "12 dígitos, incluidos los ceros a la izquierda.";
 
+  let subcategoryPlaceholder = "Elige una subcategoría";
+  if (!values.categoryCode) {
+    subcategoryPlaceholder = "Primero elige una categoría";
+  } else if (subcategories.isPending) {
+    subcategoryPlaceholder = "Cargando subcategorías…";
+  }
+
   return (
     <form
       noValidate
@@ -164,6 +176,20 @@ export function ProductForm({
           }
         >
           {categories.error.message}
+        </Alert>
+      )}
+
+      {subcategories.error && (
+        <Alert
+          tone="danger"
+          requestId={subcategories.error.requestId}
+          action={
+            <Button variant="secondary" onClick={() => subcategories.refetch()}>
+              Reintentar
+            </Button>
+          }
+        >
+          {subcategories.error.message}
         </Alert>
       )}
 
@@ -199,7 +225,7 @@ export function ProductForm({
           <select
             {...fieldProps("categoryCode")}
             value={values.categoryCode}
-            onChange={(event) => setField("categoryCode", event.target.value)}
+            onChange={(event) => setCategory(event.target.value)}
             className={inputClass}
           >
             <option value="">
@@ -225,10 +251,8 @@ export function ProductForm({
             onChange={(event) => setField("subCategoryCode", event.target.value)}
             className={inputClass}
           >
-            <option value="">
-              {values.categoryCode ? "Elige una subcategoría" : "Primero elige una categoría"}
-            </option>
-            {subcategories.map((subcategory) => (
+            <option value="">{subcategoryPlaceholder}</option>
+            {subcategories.data?.map((subcategory) => (
               <option key={subcategory.code} value={subcategory.code}>
                 {subcategory.name ?? subcategory.code}
               </option>
