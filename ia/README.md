@@ -28,5 +28,7 @@
 | Tratamiento fila por fila del CSV | _Pendiente de revisar_ | |
 | Las 10 recomendaciones de la SPEC 01 (comando de carga, migraciones automáticas, estado `skipped`, usuarios semilla, UPC de 11 dígitos, pertenencia por prefijo, transacción única) | **Aceptado** | Cerraban huecos de la SPEC 00 con la opción más simple de defender en vivo. Ver `prompts/03-spec-01-modelo-y-carga.md` |
 | Login por `GET` del PDF (decisión 5 de la SPEC 00): tres opciones, recomendada la de responder `405` con una explicación | **Aceptado** (opción C) | No expone la contraseña en la URL, y un evaluador que pruebe el `GET` ve que la desviación es deliberada. Ver `prompts/05-decision-login-get.md` |
+| Las 12 recomendaciones de la SPEC 02 (contrato del login, guards globales, `@nestjs/jwt` sin Passport, rol leído del token, `GET /auth/me`, igualar tiempos con un hash ficticio) | **Aceptado**, salvo una | Son la opción más corta de explicar en vivo, y los guards globales dejan cerrado por defecto cualquier endpoint nuevo. Ver `prompts/06-spec-02-autenticacion-y-roles.md` |
+| Dejar el límite de intentos de login solo documentado (recomendación de la IA en la SPEC 02) | **Modificado**: se implementa con `@nestjs/throttler`, 5 por minuto por IP y solo en el login | Sin límite, la fuerza bruta contra las contraseñas queda abierta. Cuesta una dependencia y un decorador |
 
 <!-- Completar esta tabla a medida que avanza la implementación. -->
