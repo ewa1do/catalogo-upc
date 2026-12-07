@@ -28,14 +28,31 @@ export function configureApp(app: INestApplication): void {
   });
 }
 
+const AUDIT_FIELD = 'la API asigna las fechas y el usuario a partir del token';
+
+// Campos que el PDF manda en el body y que la API no acepta a propósito. El 400 explica por qué, para que una
+// prueba literal del PDF vea que la desviación es deliberada (ver README, "Supuestos y decisiones").
+const NOT_ALLOWED_REASONS: Record<string, string> = {
+  token: 'el token va en el header Authorization: Bearer',
+  dateAdded: AUDIT_FIELD,
+  addedBy: AUDIT_FIELD,
+  updatedDate: AUDIT_FIELD,
+  modifiedBy: AUDIT_FIELD,
+};
+
 // Los mensajes de los DTO ya están en español. El de un campo que el DTO no declara lo pone class-validator
 // en inglés ("property role should not exist"), así que ese se traduce aquí.
 function toMessages(errors: ValidationError[]): string[] {
   return errors.flatMap((error) =>
     Object.entries(error.constraints ?? {}).map(([rule, message]) =>
-      rule === 'whitelistValidation'
-        ? `El campo ${error.property} no está permitido`
-        : message,
+      rule === 'whitelistValidation' ? notAllowed(error.property) : message,
     ),
   );
+}
+
+function notAllowed(field: string): string {
+  const reason = NOT_ALLOWED_REASONS[field];
+  return reason
+    ? `El campo ${field} no está permitido: ${reason}`
+    : `El campo ${field} no está permitido`;
 }
