@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
 import { dataSourceOptions, ENV_FILE_PATH } from './database/data-source';
 import { ImportModule } from './import/import.module';
 
@@ -13,7 +11,5 @@ import { ImportModule } from './import/import.module';
     TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: true }),
     ImportModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}
