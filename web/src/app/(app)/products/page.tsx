@@ -1,7 +1,16 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ListControls } from "@/components/list-controls";
+import { Pagination } from "@/components/pagination";
 import { ProductList, ProductListSkeleton } from "@/components/product-list";
 import { useAuth } from "@/components/auth-gate";
 import { Alert, Button, ButtonLink, inputClass } from "@/components/ui";
@@ -20,8 +29,9 @@ const NOTICES: Record<string, string> = {
 };
 
 // Muestra el aviso y quita solo ese parámetro de la URL: recargar la página no lo repite, y la página, el orden
-// y la búsqueda se conservan.
-function useNotice(): string | null {
+// y la búsqueda se conservan. Devuelve también el setter: al eliminar desde el listado, el aviso se muestra sin
+// navegar (ver DeleteProductDialog).
+function useNotice() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const aviso = searchParams.get("aviso");
@@ -45,7 +55,7 @@ function useNotice(): string | null {
   // Next oculta el listado con Activity al navegar a otra pantalla: al volver, el aviso ya no se ve.
   useLayoutEffect(() => () => setNotice(null), []);
 
-  return notice;
+  return [notice, setNotice] as const;
 }
 
 // Los parámetros del listado salen de la URL, y cambiarlos es navegar. replace y no push: cada letra de la
@@ -90,16 +100,47 @@ function useSearch(
   return [search, setSearch] as const;
 }
 
+// "Mostrando 21–40 de 112 productos". Con "Todos" o sin resultados, solo el total.
+function countLabel(params: ProductListParams, total: number, shown: number): string {
+  const products = total === 1 ? "producto" : "productos";
+  if (params.limit === "all" || shown === 0) {
+    return `${total} ${products}`;
+  }
+  const from = (params.page - 1) * params.limit + 1;
+  const to = from + shown - 1;
+  const range = from === to ? `${from}` : `${from}–${to}`;
+  return `Mostrando ${range} de ${total} ${products}`;
+}
+
 export default function ProductsPage() {
   const [params, setParams] = useListParams();
   const [search, setSearch] = useSearch(params, setParams);
   const products = useProducts(params);
-  const notice = useNotice();
+  const [notice, setNotice] = useNotice();
   const isAdmin = useAuth().role === "admin";
+  const listTopRef = useRef<HTMLDivElement>(null);
 
   const items = products.data?.items ?? [];
   const total = products.data?.total ?? 0;
+  const pageCount =
+    params.limit === "all" ? 1 : Math.max(1, Math.ceil(total / params.limit));
   const isEmptyCatalog = products.data !== undefined && total === 0 && !params.q;
+  // Solo con datos de estos parámetros, no con los de la página anterior que muestra keepPreviousData.
+  const isOutOfRange =
+    products.data !== undefined && !products.isPlaceholderData && params.page > pageCount;
+
+  // La página pedida ya no existe (por ejemplo, al borrar el único producto de la última página, o con
+  // ?page=99 en la URL): se reemplaza por la última página válida.
+  useEffect(() => {
+    if (isOutOfRange) {
+      setParams({ ...params, page: pageCount });
+    }
+  }, [isOutOfRange, params, pageCount, setParams]);
+
+  function changePage(page: number) {
+    setParams({ ...params, page });
+    listTopRef.current?.scrollIntoView({ block: "start" });
+  }
 
   function clearSearch() {
     setSearch("");
@@ -114,7 +155,11 @@ export default function ProductsPage() {
             Productos
           </h1>
           <p aria-live="polite" className="min-h-5 text-sm text-ink-muted">
-            {products.data && `${total} productos`}
+            {/* Con keepPreviousData, los datos en pantalla todavía son los de los parámetros anteriores: el
+                contador espera a los nuevos para no anunciar un rango que no es el que se ve. */}
+            {products.isPlaceholderData
+              ? "Cargando productos…"
+              : products.data && !isOutOfRange && countLabel(params, total, items.length)}
           </p>
         </div>
         {isAdmin && (
@@ -126,7 +171,7 @@ export default function ProductsPage() {
 
       {notice && <Alert tone="success">{notice}</Alert>}
 
-      {products.isPending && <ProductListSkeleton />}
+      {(products.isPending || isOutOfRange) && <ProductListSkeleton />}
 
       {products.error && (
         <Alert
@@ -149,25 +194,41 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {products.data && !isEmptyCatalog && (
+      {products.data && !isEmptyCatalog && !isOutOfRange && (
         <>
-          <div className="flex max-w-md flex-col gap-1.5">
-            <label htmlFor="search" className="font-medium">
-              Buscar
-            </label>
-            <input
-              id="search"
-              type="search"
-              placeholder="UPC o descripción"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={inputClass}
-            />
+          <div
+            ref={listTopRef}
+            className="flex scroll-mt-4 flex-col gap-3 md:flex-row md:items-end md:justify-between"
+          >
+            <div className="flex flex-col gap-1.5 md:w-full md:max-w-md">
+              <label htmlFor="search" className="font-medium">
+                Buscar
+              </label>
+              <input
+                id="search"
+                type="search"
+                placeholder="UPC o descripción"
+                autoComplete="off"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <ListControls params={params} onChange={setParams} />
           </div>
 
           {items.length > 0 ? (
-            <ProductList products={items} />
+            // Mientras llega la página siguiente se ve la actual, atenuada.
+            <div
+              aria-busy={products.isPlaceholderData}
+              className={`flex flex-col gap-4 transition-opacity ${products.isPlaceholderData ? "opacity-60" : ""}`}
+            >
+              <ProductList
+                products={items}
+                onDeleted={() => setNotice(NOTICES.eliminado)}
+              />
+              <Pagination page={params.page} pageCount={pageCount} onChange={changePage} />
+            </div>
           ) : (
             <div className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6">
               <p>Ningún producto coincide con «{params.q}».</p>

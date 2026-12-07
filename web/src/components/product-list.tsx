@@ -9,7 +9,13 @@ import { Badge, Button, DateTime, UpcCode, buttonClass } from "./ui";
 
 // Tabla desde md y tarjetas en el móvil: en 360 px las seis columnas no caben sin scroll horizontal.
 // "Ver" siempre. "Editar" y "Eliminar" solo para admin: el rol sale de /auth/me.
-export function ProductList({ products }: { products: Product[] }) {
+export function ProductList({
+  products,
+  onDeleted,
+}: {
+  products: Product[];
+  onDeleted?: () => void;
+}) {
   const isAdmin = useAuth().role === "admin";
   const [toDelete, setToDelete] = useState<Product | null>(null);
 
@@ -76,7 +82,11 @@ export function ProductList({ products }: { products: Product[] }) {
       </div>
 
       {toDelete && (
-        <DeleteProductDialog product={toDelete} onClose={() => setToDelete(null)} />
+        <DeleteProductDialog
+          product={toDelete}
+          onClose={() => setToDelete(null)}
+          onDeleted={onDeleted}
+        />
       )}
     </>
   );
