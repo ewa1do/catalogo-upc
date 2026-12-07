@@ -10,3 +10,11 @@ export function useProducts() {
     queryFn: () => apiFetch<Product[]>("/products"),
   });
 }
+
+// El id llega como texto desde la URL. Si no es un número, la API responde 400 con la explicación.
+export function useProduct(id: string) {
+  return useQuery<Product, ApiError>({
+    queryKey: ["products", id],
+    queryFn: () => apiFetch<Product>(`/products/${encodeURIComponent(id)}`),
+  });
+}
