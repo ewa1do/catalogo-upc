@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { dataSourceOptions, ENV_FILE_PATH } from './database/data-source';
 import { ImportModule } from './import/import.module';
+import { ProductsModule } from './products/products.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { ImportModule } from './import/import.module';
     ImportModule,
     AuthModule,
     CatalogModule,
+    ProductsModule,
   ],
 })
 export class AppModule {}
